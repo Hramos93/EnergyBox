@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import CompetenciaRegistro from './components/CompetenciaRegistro';
 import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
 import { trackWhatsAppLead } from './services/analytics';
 
@@ -14,22 +13,28 @@ function App() {
     <>
       {/* Header Unificado Fijo */}
       <div className="site-header-fixed">
-        {/* Barra de Anuncio Superior - Competencia Interna */}
+        {/* Barra de Bienvenida Superior - Simple y Amena */}
         <div className="top-notice-bar">
-          <span>🔥 <strong>1ª Competencia Interna:</strong> Duplas Femeninas &bull; Atletas Activas</span>
-          <a href="#competencia">Inscribirse &darr;</a>
+          <span>✨ <strong>Tu 1ª Clase de Prueba es Gratis</strong> &bull; Todos los niveles en Las Clavellinas</span>
+          <a
+            href="https://wa.me/584167130325?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackWhatsAppLead('top_welcome_bar', 'clase_gratis')}
+          >
+            Agendar por WhatsApp &rarr;
+          </a>
         </div>
 
         {/* Header / Navbar */}
-        <nav className="navbar">
+        <nav className="navbar" aria-label="Navegación principal">
           <div className="container nav-container">
             <a href="#" className="logo" onClick={handleNavClick}>
               <img src="/assets/logo.png" alt="Energy Box C.A. Logo" width="160" height="50" />
             </a>
 
             {/* Enlaces de Navegación (Desktop + Drawer Móvil) */}
-            <ul className={`nav-links ${mobileMenuOpen ? 'nav-links-mobile-open' : ''}`}>
-              <li><a href="#competencia" className="nav-link-highlight" onClick={handleNavClick}>🏆 Competencia</a></li>
+            <ul id="site-nav-links" className={`nav-links ${mobileMenuOpen ? 'nav-links-mobile-open' : ''}`}>
               <li><a href="#disciplinas" onClick={handleNavClick}>Disciplinas</a></li>
               <li><a href="#comunidad" onClick={handleNavClick}>Comunidad & Coaches</a></li>
               <li><a href="#horarios" onClick={handleNavClick}>Horarios y Tarifas</a></li>
@@ -69,6 +74,7 @@ function App() {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
               aria-expanded={mobileMenuOpen}
+              aria-controls="site-nav-links"
             >
               <span className="hamburger-line"></span>
               <span className="hamburger-line"></span>
@@ -115,34 +121,11 @@ function App() {
               Ver Horarios y Tarifas
             </a>
           </div>
-          <div className="hero-sublinks">
-            <a href="#competencia" className="hero-competencia-pill">
-              🏆 ¿Eres atleta activa del Box? <u>Inscribe tu dupla para la competencia aquí &rarr;</u>
-            </a>
-          </div>
           <div className="hero-trust-bar">
-            <span>⭐ Clases 100% guiadas &bull; Sin experiencia previa requerida &bull; Comunidad Guarenas</span>
+            <span>⭐ Clases 100% guiadas &bull; Sin experiencia previa requerida &bull; Comunidad cercana en Guarenas</span>
           </div>
         </div>
       </header>
-
-      {/* SECCIÓN DESTACADA: Competencia Interna Duplas Femeninas */}
-      <section id="competencia" className="section section-competencia">
-        <div className="container" style={{ textAlign: 'center' }}>
-          <span className="competencia-badge">⚡ Evento Exclusivo de la Comunidad</span>
-          <h2 className="section-title" style={{ marginBottom: '1rem' }}>
-            1ª Competencia Interna <br />
-            <span className="text-highlight">Duplas Femeninas</span>
-          </h2>
-          <p className="competencia-subtitle">
-            ¡Mide tu fuerza y resistencia junto a tu compañera de WOD! <br />
-            <strong>Categoría:</strong> Principiante &bull; <strong>Modalidad:</strong> Duplas Mujer - Mujer &bull; <strong>Costo:</strong> Gratuito ($0) para atletas activas.
-          </p>
-
-          {/* Formulario Dinámico Paso a Paso */}
-          <CompetenciaRegistro />
-        </div>
-      </section>
 
       {/* Disciplinas Section */}
       <section id="disciplinas" className="section">
@@ -436,7 +419,7 @@ function App() {
           </div>
 
           <div className="footer-form-container" style={{ textAlign: 'center' }}>
-            <h3>Contactanos</h3>
+            <h3>Contáctanos</h3>
             <p style={{ marginBottom: '2rem' }}>
               Contáctanos directamente por WhatsApp para agendar tu primera clase con nuestros coaches.
             </p>
