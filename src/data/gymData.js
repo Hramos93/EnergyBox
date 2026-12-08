@@ -108,37 +108,54 @@ export const PLANES_PRECIOS = [
   {
     id: 'semanal',
     name: 'Básico-Semanal',
-    tag: 'Flexibilidad Total',
-    priceVal: '$5',
+    tag: '3 Clases a la Semana',
+    priceVal: '$7',
     frequency: '/ sem',
     bcvNote: 'Facturado a Tasa BCV del día',
     features: [
-      '3 clases por semana a elección',
+      '3 clases a la semana a elección',
       'Coaches atentos a tu técnica',
       'Calentamiento y WOD del día',
       'Ideal para semanas puntuales'
     ],
     ctaText: 'Elegir Plan Semanal',
-    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Básico-Semanal (Ref $5) en Energy Box',
+    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Básico-Semanal de 3 clases (Ref $7) en Energy Box',
     featured: false
   },
   {
-    id: 'mensual',
+    id: 'mensual-12',
     name: 'Básico-Mensual',
-    tag: 'Resultados & Hábito',
-    ribbon: '🔥 Más Popular • Mejor Valor',
-    priceVal: '$20',
+    tag: '12 Clases al Mes',
+    ribbon: '🔥 Más Popular • Mejor Hábito',
+    priceVal: '$25',
     frequency: '/ mes',
     bcvNote: 'Facturado a Tasa BCV del día',
     features: [
-      '3 clases semanales continuas (12 al mes)',
+      '12 clases al mes (3 por semana)',
       'Seguimiento de tu avance de fuerza',
       'Escalabilidad 100% personalizada',
       'Acceso a eventos y comunidad activa'
     ],
-    ctaText: 'Inscribirme en Plan Mensual',
-    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Básico-Mensual (Ref $20) en Energy Box',
+    ctaText: 'Inscribirme en 12 Clases',
+    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Básico-Mensual de 12 clases (Ref $25) en Energy Box',
     featured: true
+  },
+  {
+    id: 'mensual-16',
+    name: 'Plus-Mensual',
+    tag: '16 Clases • Mayor Avance',
+    priceVal: '$30',
+    frequency: '/ mes',
+    bcvNote: 'Facturado a Tasa BCV del día',
+    features: [
+      '16 clases al mes (4 por semana)',
+      'Progreso acelerado en fuerza y cardio',
+      'Escalabilidad 100% personalizada',
+      'Mejor valor por clase del Box'
+    ],
+    ctaText: 'Inscribirme en 16 Clases',
+    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Plus-Mensual de 16 clases (Ref $30) en Energy Box',
+    featured: false
   }
 ];
 

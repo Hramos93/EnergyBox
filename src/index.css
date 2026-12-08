@@ -465,8 +465,14 @@ ul {
 /* Schedule & Pricing */
 .schedule-pricing-container {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3rem;
+    grid-template-columns: 1fr;
+    gap: 4rem;
+}
+
+.schedule-box {
+    max-inline-size: 820px;
+    inline-size: 100%;
+    margin-inline: auto;
 }
 
 .schedule-box h3, .pricing-box h3 {
@@ -535,19 +541,22 @@ ul {
 
 .pricing-cards-wrapper {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    column-gap: 1.75rem;
+    row-gap: 2.25rem;
     align-items: stretch;
 }
 
 .pricing-card {
     background-color: var(--dark-bg);
-    border: 1px solid var(--border-color);
+    border: 2px solid var(--border-color);
     border-radius: 14px;
-    padding: 2rem 1.5rem 1.8rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    padding: 2rem 1.6rem 1.8rem;
+    grid-row: span 5;
+    display: grid;
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-rows: subgrid;
+    row-gap: 0.25rem;
     position: relative;
     transition: transform var(--transition-speed), border-color var(--transition-speed), box-shadow var(--transition-speed);
 }

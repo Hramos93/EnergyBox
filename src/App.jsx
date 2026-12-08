@@ -292,64 +292,93 @@ function App() {
               </p>
 
               <div className="pricing-cards-wrapper">
-                {/* Plan Semanal */}
-                <div className="pricing-card">
+                {/* Plan Semanal - 3 Clases */}
+                <article className="pricing-card">
                   <div className="pricing-card-header">
                     <h4>Básico-Semanal</h4>
-                    <span className="pricing-tag">Flexibilidad Total</span>
+                    <span className="pricing-tag">3 Clases a la Semana</span>
                   </div>
                   <div className="pricing-amount">
                     <span className="price-currency">Ref</span>
-                    <span className="price-val">$5</span>
+                    <span className="price-val">$7</span>
                     <span className="price-frequency">/ sem</span>
                   </div>
                   <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
                   <ul className="pricing-features">
-                    <li>✓ 3 clases por semana a elección</li>
+                    <li>✓ 3 clases a la semana a elección</li>
                     <li>✓ Coaches atentos a tu técnica</li>
                     <li>✓ Calentamiento y WOD del día</li>
                     <li>✓ Ideal para semanas puntuales</li>
                   </ul>
                   <a
-                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Semanal%20(Ref%20$5)%20en%20Energy%20Box"
+                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Semanal%20de%203%20clases%20(Ref%20$7)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_semanal', 'Basico-Semanal')}
+                    onClick={() => trackWhatsAppLead('pricing_card_semanal', 'Basico-Semanal-3-Clases')}
                   >
                     Elegir Plan Semanal
                   </a>
-                </div>
+                </article>
 
-                {/* Plan Mensual (Destacado) */}
-                <div className="pricing-card pricing-card-featured">
-                  <div className="featured-ribbon">🔥 Más Popular &bull; Mejor Valor</div>
+                {/* Plan Mensual 12 Clases (Destacado) */}
+                <article className="pricing-card pricing-card-featured">
+                  <div className="featured-ribbon">🔥 Más Popular &bull; Mejor Hábito</div>
                   <div className="pricing-card-header">
                     <h4>Básico-Mensual</h4>
-                    <span className="pricing-tag featured-tag">Resultados & Hábito</span>
+                    <span className="pricing-tag featured-tag">12 Clases al Mes</span>
                   </div>
                   <div className="pricing-amount">
                     <span className="price-currency">Ref</span>
-                    <span className="price-val">$20</span>
+                    <span className="price-val">$25</span>
                     <span className="price-frequency">/ mes</span>
                   </div>
                   <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
                   <ul className="pricing-features">
-                    <li>✓ 3 clases semanales continuas (12 al mes)</li>
+                    <li>✓ 12 clases al mes (3 por semana)</li>
                     <li>✓ Seguimiento de tu avance de fuerza</li>
                     <li>✓ Escalabilidad 100% personalizada</li>
                     <li>✓ Acceso a eventos y comunidad activa</li>
                   </ul>
                   <a
-                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Mensual%20(Ref%20$20)%20en%20Energy%20Box"
+                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Mensual%20de%2012%20clases%20(Ref%20$25)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-primary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_mensual', 'Basico-Mensual')}
+                    onClick={() => trackWhatsAppLead('pricing_card_mensual_12', 'Basico-Mensual-12-Clases')}
                   >
-                    Inscribirme en Plan Mensual
+                    Inscribirme en 12 Clases
                   </a>
-                </div>
+                </article>
+
+                {/* Plan Mensual 16 Clases */}
+                <article className="pricing-card">
+                  <div className="pricing-card-header">
+                    <h4>Plus-Mensual</h4>
+                    <span className="pricing-tag">16 Clases &bull; Mayor Avance</span>
+                  </div>
+                  <div className="pricing-amount">
+                    <span className="price-currency">Ref</span>
+                    <span className="price-val">$30</span>
+                    <span className="price-frequency">/ mes</span>
+                  </div>
+                  <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
+                  <ul className="pricing-features">
+                    <li>✓ 16 clases al mes (4 por semana)</li>
+                    <li>✓ Progreso acelerado en fuerza y cardio</li>
+                    <li>✓ Escalabilidad 100% personalizada</li>
+                    <li>✓ Mejor valor por clase del Box</li>
+                  </ul>
+                  <a
+                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20Plus-Mensual%20de%2016%20clases%20(Ref%20$30)%20en%20Energy%20Box"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-secondary btn-block btn-pricing-action"
+                    onClick={() => trackWhatsAppLead('pricing_card_mensual_16', 'Plus-Mensual-16-Clases')}
+                  >
+                    Inscribirme en 16 Clases
+                  </a>
+                </article>
               </div>
             </div>
           </div>
