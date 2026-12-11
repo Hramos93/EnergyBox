@@ -1,0 +1,242 @@
+import crypto from 'node:crypto';
+
+const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS
+
+/**
+ * Comparación en tiempo constante (anti timing-attacks) usando digest SHA-256.
+ */
+function timingSafeCompare(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string') {
+    return false;
+  }
+  if (candidate.length === 0 || expected.length === 0) {
+    return false;
+  }
+  const candidateHash = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  const expectedHash = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  const hashesMatch = crypto.timingSafeEqual(candidateHash, expectedHash);
+  return hashesMatch && candidate.length === expected.length;
+}
+
+/**
+ * Extrae parámetros de query soportando tanto URL cruda (hub.mode) como req.query de Vercel.
+ */
+function getQueryParam(req, key) {
+  if (typeof req.url === 'string') {
+    try {
+      const parsedUrl = new URL(req.url, 'https://www.energyboxvzla.com');
+      const val = parsedUrl.searchParams.get(key);
+      if (val !== null) return val;
+    } catch {
+      // Fallback a req.query si req.url no es parseable
+    }
+  }
+  if (req.query && Object.prototype.hasOwnProperty.call(req.query, key)) {
+    const raw = req.query[key];
+    return Array.isArray(raw) ? raw[0] : raw;
+  }
+  return null;
+}
+
+/**
+ * Aplica cabeceras base de seguridad OWASP a todas las respuestas del webhook.
+ */
+function applySecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Frame-Options', 'DENY');
+}
+
+function sendText(res, statusCode, body) {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.send === 'function') {
+    return res.status(statusCode).send(body);
+  }
+  res.statusCode = statusCode;
+  return res.end(body);
+}
+
+function sendJson(res, statusCode, payload) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    return res.status(statusCode).json(payload);
+  }
+  res.statusCode = statusCode;
+  return res.end(JSON.stringify(payload));
+}
+
+/**
+ * Lee el cuerpo crudo (rawBody) respetando límite máximo de memoria para preservar
+ * los bytes exactos en caso de verificación HMAC-SHA256.
+ */
+async function readRawBody(req) {
+  if (Buffer.isBuffer(req.rawBody)) {
+    if (req.rawBody.length > MAX_BODY_BYTES) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return req.rawBody;
+  }
+
+  if (typeof req.rawBody === 'string') {
+    const buf = Buffer.from(req.rawBody, 'utf8');
+    if (buf.length > MAX_BODY_BYTES) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return buf;
+  }
+
+  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
+    const chunks = [];
+    let totalBytes = 0;
+
+    for await (const chunk of req) {
+      const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += bufChunk.length;
+      if (totalBytes > MAX_BODY_BYTES) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(bufChunk);
+    }
+
+    if (chunks.length > 0) {
+      return Buffer.concat(chunks);
+    }
+  }
+
+  if (req.body !== undefined && req.body !== null) {
+    const serialized =
+      typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    const buf = Buffer.from(serialized, 'utf8');
+    if (buf.length > MAX_BODY_BYTES) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return buf;
+  }
+
+  return Buffer.alloc(0);
+}
+
+/**
+ * Construye un resumen operativo sin datos personales (0 PII) para Vercel Runtime Logs.
+ */
+function summarizeWebhookPayload(payload, signatureVerified) {
+  const entries = Array.isArray(payload?.entry) ? payload.entry : [];
+  const fields = new Set();
+  let messagesCount = 0;
+  let statusesCount = 0;
+
+  for (const entry of entries) {
+    const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+    for (const change of changes) {
+      if (typeof change?.field === 'string') {
+        fields.add(change.field);
+      }
+      if (Array.isArray(change?.value?.messages)) {
+        messagesCount += change.value.messages.length;
+      }
+      if (Array.isArray(change?.value?.statuses)) {
+        statusesCount += change.value.statuses.length;
+      }
+    }
+  }
+
+  return {
+    object: typeof payload?.object === 'string' ? payload.object : 'unknown',
+    entriesCount: entries.length,
+    fields: Array.from(fields),
+    messagesCount,
+    statusesCount,
+    signatureVerified
+  };
+}
+
+/**
+ * Vercel Serverless Function: /api/webhook/whatsapp
+ *
+ * TODO(security): Hacer obligatoria la variable WHATSAPP_APP_SECRET en producción
+ *   para rechazar cualquier POST que no incluya firma válida X-Hub-Signature-256.
+ * TODO(feature): Integrar lógica de respuesta/procesamiento de mensajes entrantes
+ *   vía Meta Graph API (WHATSAPP_ACCESS_TOKEN y WHATSAPP_PHONE_NUMBER_ID).
+ * TODO(ops): Configurar alerta o monitoreo de errores 4xx/5xx en Vercel Logs.
+ */
+export default async function handler(req, res) {
+  applySecurityHeaders(res);
+
+  // 1. Handshake de verificación de Meta (GET)
+  if (req.method === 'GET') {
+    const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN;
+    if (!expectedToken || expectedToken.trim() === '') {
+      console.error('[WhatsApp Webhook] Error: WHATSAPP_VERIFY_TOKEN no está configurado.');
+      return sendText(res, 500, 'Server configuration error');
+    }
+
+    const mode = getQueryParam(req, 'hub.mode');
+    const token = getQueryParam(req, 'hub.verify_token');
+    const challenge = getQueryParam(req, 'hub.challenge');
+
+    if (
+      mode === 'subscribe' &&
+      typeof token === 'string' &&
+      challenge !== null &&
+      timingSafeCompare(token, expectedToken)
+    ) {
+      // text/plain estricto evita Reflected XSS a través de hub.challenge
+      return sendText(res, 200, String(challenge));
+    }
+
+    return sendText(res, 403, 'Forbidden');
+  }
+
+  // 2. Recepción de eventos de WhatsApp Cloud API (POST)
+  if (req.method === 'POST') {
+    let rawBody;
+    try {
+      rawBody = await readRawBody(req);
+    } catch (err) {
+      if (err.message === 'PAYLOAD_TOO_LARGE') {
+        return sendJson(res, 413, { ok: false, error: 'Payload Too Large' });
+      }
+      return sendJson(res, 400, { ok: false, error: 'Bad Request' });
+    }
+
+    // Validación criptográfica HMAC-SHA256 (Opcional durante prueba inicial si no hay WHATSAPP_APP_SECRET)
+    // TODO(security): Exigir WHATSAPP_APP_SECRET de forma obligatoria tras completar la prueba inicial.
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
+    let signatureVerified = false;
+
+    if (typeof appSecret === 'string' && appSecret.trim() !== '') {
+      const signatureHeader = req.headers?.['x-hub-signature-256'];
+      const expectedSignature =
+        'sha256=' +
+        crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+
+      if (
+        typeof signatureHeader !== 'string' ||
+        !timingSafeCompare(signatureHeader, expectedSignature)
+      ) {
+        console.warn('[WhatsApp Webhook] Firma X-Hub-Signature-256 inválida o ausente.');
+        return sendJson(res, 401, { ok: false, error: 'Invalid signature' });
+      }
+      signatureVerified = true;
+    }
+
+    let payload = {};
+    if (rawBody.length > 0) {
+      try {
+        payload = JSON.parse(rawBody.toString('utf8'));
+      } catch {
+        return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload' });
+      }
+    }
+
+    const summary = summarizeWebhookPayload(payload, signatureVerified);
+    console.info('[WhatsApp Webhook] Evento recibido:', JSON.stringify(summary));
+
+    // TODO(feature): Encolar o responder evento de prueba cuando se habilite envío con Graph API.
+    return sendJson(res, 200, { ok: true, status: 'EVENT_RECEIVED' });
+  }
+
+  // 3. Cualquier otro verbo HTTP es rechazado explícitamente
+  res.setHeader('Allow', 'GET, POST');
+  return sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+}
