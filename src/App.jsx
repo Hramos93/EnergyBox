@@ -469,6 +469,10 @@ function App() {
             &copy; 2026 Energy Box C.A. Todos los derechos reservados. &bull;{' '}
             <a href="/privacidad" className="footer-legal-link">
               Política de Privacidad
+            </a>{' '}
+            &bull;{' '}
+            <a href="/condiciones" className="footer-legal-link">
+              Condiciones del Servicio
             </a>
           </p>
         </div>
