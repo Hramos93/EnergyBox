@@ -1,6 +1,26 @@
 import crypto from 'node:crypto';
+import { extractIncomingCustomerMessages } from '../_lib/botFlows.js';
+import { sendWelcomeReply } from '../_lib/whatsappClient.js';
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS
+const MAX_DEDUP_CACHE_SIZE = 250;
+const processedMessageIds = new Set();
+
+export function clearProcessedMessagesCache() {
+  processedMessageIds.clear();
+}
+
+function registerMessageIdOnce(messageId) {
+  if (!messageId) return true;
+  if (processedMessageIds.has(messageId)) return false;
+
+  if (processedMessageIds.size >= MAX_DEDUP_CACHE_SIZE) {
+    const oldestKey = processedMessageIds.values().next().value;
+    processedMessageIds.delete(oldestKey);
+  }
+  processedMessageIds.add(messageId);
+  return true;
+}
 
 /**
  * Comparación en tiempo constante (anti timing-attacks) usando digest SHA-256.
@@ -230,9 +250,53 @@ export default async function handler(req, res) {
     }
 
     const summary = summarizeWebhookPayload(payload, signatureVerified);
-    console.info('[WhatsApp Webhook] Evento recibido:', JSON.stringify(summary));
+    const incomingMessages = extractIncomingCustomerMessages(payload);
 
-    // TODO(feature): Encolar o responder evento de prueba cuando se habilite envío con Graph API.
+    let repliesSent = 0;
+    let repliesSkippedDuplicate = 0;
+    let repliesFailed = 0;
+
+    const hasGraphCredentials = Boolean(
+      process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
+    );
+
+    if (incomingMessages.length > 0 && hasGraphCredentials) {
+      for (const msg of incomingMessages) {
+        if (!registerMessageIdOnce(msg.messageId)) {
+          repliesSkippedDuplicate += 1;
+          continue;
+        }
+
+        try {
+          const result = await sendWelcomeReply({
+            to: msg.from,
+            firstName: msg.firstName
+          });
+          if (result.sent) {
+            repliesSent += 1;
+          }
+        } catch (err) {
+          repliesFailed += 1;
+          console.error(
+            '[WhatsApp Webhook] Fallo al enviar bienvenida Nivel 1:',
+            err?.message || 'UNKNOWN_ERROR'
+          );
+        }
+      }
+    }
+
+    console.info(
+      '[WhatsApp Webhook] Evento recibido:',
+      JSON.stringify({
+        ...summary,
+        botNivel1Active: hasGraphCredentials,
+        repliesSent,
+        repliesSkippedDuplicate,
+        repliesFailed
+      })
+    );
+
+    // TODO(nivel-2): Enrutar selección de opciones 1/2/3 y registrar lead en BD segura (Supabase).
     return sendJson(res, 200, { ok: true, status: 'EVENT_RECEIVED' });
   }
 
