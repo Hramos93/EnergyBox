@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Política de Privacidad | Energy Box C.A.</title>
+  <meta
+    name="description"
+    content="Política de Privacidad oficial de Energy Box C.A. (RIF J-504118702), gimnasio de CrossFit y entrenamiento funcional en Guarenas, estado Miranda, Venezuela."
+  />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.energyboxvzla.com/privacidad" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.energyboxvzla.com/privacidad" />
+  <meta property="og:title" content="Política de Privacidad | Energy Box C.A." />
+  <meta
+    property="og:description"
+    content="Conoce cómo recopilamos, usamos y protegemos tus datos personales en Energy Box C.A., Guarenas, Venezuela."
+  />
+  <meta property="og:image" content="https://www.energyboxvzla.com/assets/favicon.jpg" />
+  <meta property="og:locale" content="es_VE" />
+
+  <link rel="icon" type="image/jpeg" href="/assets/favicon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --primary-color: #FACC15;
+      --primary-hover: #EAB308;
+      --dark-bg: #111827;
+      --darker-bg: #030712;
+      --card-bg: #1F2937;
+      --text-main: #E5E7EB;
+      --text-muted: #9CA3AF;
+      --white: #FFFFFF;
+      --border-color: #374151;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+      background-color: var(--dark-bg);
+      color: var(--text-main);
+      line-height: 1.7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .skip-link:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 1000;
+      background-color: var(--primary-color);
+      color: var(--darker-bg);
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+
+    :where(a:any-link, button):focus-visible {
+      outline: 3px solid var(--primary-color);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    .site-header {
+      background-color: var(--darker-bg);
+      border-bottom: 1px solid var(--border-color);
+      padding: 16px 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+    }
+
+    .brand-logo {
+      display: block;
+      height: auto;
+      max-width: 150px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 44px;
+      padding: 10px 18px;
+      border-radius: 6px;
+      background-color: var(--primary-color);
+      color: var(--darker-bg);
+      font-weight: 700;
+      text-decoration: none;
+      transition: background-color 0.2s ease;
+    }
+
+    .back-link:hover {
+      background-color: var(--primary-hover);
+    }
+
+    main {
+      flex: 1;
+      padding: 48px 0 64px;
+    }
+
+    .policy-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 40px 36px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .policy-badge {
+      display: inline-block;
+      background-color: rgba(250, 204, 21, 0.14);
+      color: var(--primary-color);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      color: var(--white);
+      font-size: clamp(1.75rem, 4vw, 2.4rem);
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .text-highlight {
+      color: var(--primary-color);
+    }
+
+    .last-updated {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 24px;
+    }
+
+    .intro-lead {
+      font-size: 1.05rem;
+      margin-bottom: 28px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .policy-section {
+      margin-bottom: 28px;
+    }
+
+    .policy-section:last-child {
+      margin-bottom: 0;
+    }
+
+    h2 {
+      color: var(--white);
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    p {
+      margin-bottom: 12px;
+    }
+
+    ul,
+    ol {
+      margin: 10px 0 14px 22px;
+    }
+
+    li {
+      margin-bottom: 8px;
+    }
+
+    strong {
+      color: var(--white);
+    }
+
+    .inline-link {
+      color: var(--primary-color);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-weight: 600;
+      padding: 2px 0;
+    }
+
+    .inline-link:hover {
+      color: var(--primary-hover);
+    }
+
+    .note-box {
+      background-color: rgba(3, 7, 18, 0.55);
+      border-left: 4px solid var(--primary-color);
+      padding: 14px 18px;
+      border-radius: 6px;
+      margin-top: 12px;
+      font-size: 0.95rem;
+    }
+
+    .site-footer {
+      background-color: var(--darker-bg);
+      border-top: 1px solid var(--border-color);
+      padding: 24px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 640px) {
+      main {
+        padding: 28px 0 44px;
+      }
+
+      .policy-card {
+        padding: 26px 20px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .inline-link {
+        display: inline-block;
+        min-block-size: 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="#titulo-privacidad" class="skip-link">Saltar al contenido principal</a>
+    <div class="container header-inner">
+      <a href="/" class="brand-link" aria-label="Ir al inicio de Energy Box C.A.">
+        <img
+          src="/assets/logo.png"
+          alt="Energy Box C.A."
+          class="brand-logo"
+          width="160"
+          height="50"
+        />
+      </a>
+      <nav aria-label="Principal">
+        <a href="/" class="back-link">&larr; Volver al Inicio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <article class="policy-card">
+        <span class="policy-badge">Información Legal y Transparencia</span>
+        <h1 id="titulo-privacidad" tabindex="-1">
+          Política de Privacidad — <span class="text-highlight">Energy Box C.A.</span>
+        </h1>
+        <p class="last-updated"><strong>Última actualización:</strong> 12 de diciembre de 2026</p>
+
+        <p class="intro-lead">
+          En <strong>Energy Box C.A.</strong> valoramos tu confianza tanto como tu esfuerzo en cada entrenamiento.
+          Esta Política de Privacidad explica de forma sencilla y transparente qué información recopilamos cuando
+          visitas nuestro sitio web <a href="https://www.energyboxvzla.com/" class="inline-link">https://www.energyboxvzla.com/</a>
+          o nos contactas por nuestros canales digitales, para qué la usamos y cómo la protegemos.
+        </p>
+
+        <section class="policy-section">
+          <h2>1. Identificación del Responsable y Contacto</h2>
+          <p>
+            El responsable del tratamiento y resguardo de los datos personales recopilados a través de este sitio web
+            y sus canales oficiales de atención es:
+          </p>
+          <ul>
+            <li><strong>Razón social:</strong> Energy Box C.A. (RIF: J-504118702)</li>
+            <li><strong>Actividad:</strong> Gimnasio de CrossFit y entrenamiento funcional.</li>
+            <li><strong>Ubicación:</strong> Avenida Principal de Las Clavellinas, al lado de la cancha techada, Guarenas, Municipio Plaza, Estado Miranda, Venezuela.</li>
+            <li>
+              <strong>Canal de contacto oficial (WhatsApp / Teléfono):</strong>
+              <a
+                href="https://wa.me/584167130325"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-link"
+              >+58 416-7130325 (0416-7130325)</a>
+              o directamente en la recepción de nuestra sede.
+            </li>
+          </ul>
+        </section>
+
+        <section class="policy-section">
+          <h2>2. Datos Personales que Recopilamos</h2>
+          <p>
+            Nuestro sitio web es de carácter informativo y no exige crear cuentas de usuario para navegar.
+            Únicamente recopilamos los datos que <strong>tú decides compartirnos de manera voluntaria</strong> cuando
+            completas un formulario de solicitud o nos escribes directamente por WhatsApp:
+          </p>
+          <ul>
+            <li><strong>Datos de contacto e identificación:</strong> Nombre y apellido (o nombre visible en tu perfil de WhatsApp), número de teléfono/WhatsApp, correo electrónico (si lo suministras) y número de cédula cuando aplique para formalizar inscripciones o eventos internos del box.</li>
+            <li><strong>Preferencias de entrenamiento:</strong> Horario de interés, plan consultado o solicitud de tu primera clase de prueba.</li>
+            <li><strong>Información básica de condición física (opcional):</strong> Cualquier antecedente deportivo, lesión previa o condición de salud que decidas comentarnos voluntariamente para que nuestros coaches adapten los ejercicios a tu nivel de forma segura.</li>
+          </ul>
+        </section>
+
+        <section class="policy-section">
+          <h2>3. Para Qué Usamos tu Información</h2>
+          <p>Utilizamos tus datos exclusivamente para atenderte y brindarte una mejor experiencia en nuestro gimnasio:</p>
+          <ol>
+            <li><strong>Responder tus consultas:</strong> Entregarte información clara sobre nuestros horarios, planes, tarifas y ubicación en Guarenas.</li>
+            <li><strong>Coordinar tu clase de prueba e inscripciones:</strong> Agendar tu visita al box, preparar a nuestros coaches para recibirte y gestionar tu registro como atleta.</li>
+            <li><strong>Atención oportuna por WhatsApp:</strong> Facilitar respuestas rápidas, tanto automatizadas de orientación inicial como personalizadas por parte de nuestro equipo.</li>
+            <li><strong>Comunicaciones del box:</strong> Enviarte avisos sobre horarios especiales, eventos internos o novedades de nuestros servicios, únicamente si nos has contactado o autorizado para ello.</li>
+          </ol>
+          <p class="note-box">
+            <strong>Nota:</strong> En este sitio web no procesamos pagos en línea ni recopilamos datos de tarjetas bancarias.
+          </p>
+        </section>
+
+        <section class="policy-section">
+          <h2>4. Servicios de Terceros, Enlaces Externos y Cookies Técnicas</h2>
+          <p>Para que nuestra página funcione de forma rápida, segura y útil, nos apoyamos en herramientas tecnológicas confiables:</p>
+          <ul>
+            <li><strong>WhatsApp (Meta Platforms, Inc.) y Redes Sociales:</strong> Nuestro sitio incluye enlaces que te redirigen a nuestro chat oficial de WhatsApp y perfiles en redes sociales (como Instagram). Al interactuar en esas plataformas, también aplican sus propias políticas de privacidad.</li>
+            <li><strong>Mapas interactivos (Google Maps):</strong> Integramos un mapa informativo en la página principal para ayudarte a ubicar nuestra sede en Las Clavellinas.</li>
+            <li><strong>Analítica básica y cookies técnicas (Google Analytics):</strong> Utilizamos cookies técnicas y medición estadística anónima para conocer cuántas personas visitan nuestra web y qué secciones resultan más útiles, sin exponer tu identidad personal. Puedes desactivar las cookies en cualquier momento desde la configuración de tu navegador.</li>
+            <li><strong>Almacenamiento seguro:</strong> Los datos de contacto de prospectos y atletas se resguardan en bases de datos en la nube con controles estrictos de acceso privado.</li>
+          </ul>
+        </section>
+
+        <section class="policy-section">
+          <h2>5. Seguridad y Conservación de tus Datos</h2>
+          <p>En <strong>Energy Box C.A.</strong> cuidamos tu privacidad bajo tres compromisos claros:</p>
+          <ul>
+            <li><strong>Cero venta de datos:</strong> Nunca vendemos, alquilamos ni cedemos tu información personal a terceros con fines comerciales o publicitarios.</li>
+            <li><strong>Acceso restringido:</strong> Solo el personal autorizado de Energy Box C.A. (administración y coaches encargados de tu atención) tiene acceso a tus datos de contacto, bajo medidas técnicas de seguridad para prevenir accesos no autorizados.</li>
+            <li><strong>Tiempo de conservación:</strong> Conservamos tu información únicamente mientras exista una relación activa de consulta o entrenamiento contigo, o hasta que nos solicites su eliminación.</li>
+          </ul>
+        </section>
+
+        <section class="policy-section">
+          <h2>6. Tus Derechos sobre tus Datos (Acceso, Actualización y Eliminación)</h2>
+          <p>Tú tienes el control total sobre tu información personal. En cualquier momento puedes solicitarnos de forma gratuita:</p>
+          <ul>
+            <li><strong>Conocer</strong> qué datos tuyos tenemos registrados.</li>
+            <li><strong>Corregir o actualizar</strong> cualquier dato desactualizado.</li>
+            <li><strong>Eliminar definitivamente</strong> tu número, nombre y registros de nuestra base de contactos comerciales y dejar de recibir mensajes.</li>
+          </ul>
+          <p class="note-box">
+            <strong>¿Cómo solicitar la actualización o eliminación de tus datos?</strong> Solo debes enviarnos un mensaje a nuestro WhatsApp oficial
+            <a
+              href="https://wa.me/584167130325?text=Hola%20Energy%20Box,%20solicito%20actualizar%20o%20eliminar%20mis%20datos%20de%20contacto"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-link"
+            >+58 416-7130325</a>
+            indicando <em>"Solicito actualizar/eliminar mis datos"</em> (o acercarte a nuestra sede en Las Clavellinas) y procesaremos tu solicitud en un plazo máximo de <strong>5 días hábiles</strong>.
+          </p>
+        </section>
+
+        <section class="policy-section">
+          <h2>7. Cambios en esta Política de Privacidad</h2>
+          <p>
+            Podemos actualizar esta Política de Privacidad ocasionalmente para reflejar mejoras en nuestros servicios o cambios normativos.
+            Cualquier modificación será publicada en esta misma página de
+            <a href="https://www.energyboxvzla.com/privacidad" class="inline-link">https://www.energyboxvzla.com/privacidad</a>
+            indicando siempre la fecha de su última actualización.
+          </p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 Energy Box C.A. (RIF: J-504118702) &bull; Guarenas, Estado Miranda, Venezuela.</p>
+    </div>
+  </footer>
+</body>
+</html>

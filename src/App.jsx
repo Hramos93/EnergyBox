@@ -465,7 +465,12 @@ function App() {
           </div>
         </div>
         <div className="footer-bottom">
-          <p>&copy; 2026 Energy Box C.A. Todos los derechos reservados.</p>
+          <p>
+            &copy; 2026 Energy Box C.A. Todos los derechos reservados. &bull;{' '}
+            <a href="/privacidad" className="footer-legal-link">
+              Política de Privacidad
+            </a>
+          </p>
         </div>
       </footer>
 

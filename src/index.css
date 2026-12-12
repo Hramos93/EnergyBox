@@ -1500,6 +1500,20 @@ ul {
     }
 }
 
+.footer-legal-link {
+    color: var(--primary-color);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-weight: 600;
+    padding: 4px 6px;
+    display: inline-block;
+    min-block-size: 24px;
+}
+
+.footer-legal-link:hover {
+    color: var(--primary-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
