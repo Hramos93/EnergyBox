@@ -43,8 +43,61 @@ async function postToMetaMessagesApi({ phoneNumberId, accessToken, graphVersion,
 }
 
 /**
- * Envía el saludo de bienvenida Nivel 1 (intenta primero con 3 Botones Interactivos
- * y aplica fallback a texto plano si Meta rechaza el formato interactivo con 400).
+ * Envía cualquier respuesta resuelta por resolveBotReply (interactiva con fallback a texto,
+ * o texto directo como el acuse de atención humana).
+ */
+export async function sendResolvedBotReply({
+  replyPlan,
+  accessToken = process.env.WHATSAPP_ACCESS_TOKEN,
+  phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID,
+  graphVersion = process.env.WHATSAPP_GRAPH_VERSION || DEFAULT_GRAPH_VERSION,
+  fetchImpl = globalThis.fetch
+}) {
+  if (!replyPlan) {
+    return { sent: false, reason: 'SILENT_FOR_COACH' };
+  }
+
+  if (!accessToken || !phoneNumberId) {
+    return { sent: false, reason: 'MISSING_CREDENTIALS' };
+  }
+
+  if (replyPlan.interactive) {
+    try {
+      await postToMetaMessagesApi({
+        phoneNumberId,
+        accessToken,
+        graphVersion,
+        body: replyPlan.interactive,
+        fetchImpl
+      });
+      return { sent: true, mode: 'interactive_buttons', replyKind: replyPlan.replyKind };
+    } catch (err) {
+      if (err?.status === 400 && replyPlan.textFallback) {
+        await postToMetaMessagesApi({
+          phoneNumberId,
+          accessToken,
+          graphVersion,
+          body: replyPlan.textFallback,
+          fetchImpl
+        });
+        return { sent: true, mode: 'text_fallback', replyKind: replyPlan.replyKind };
+      }
+      throw err;
+    }
+  }
+
+  await postToMetaMessagesApi({
+    phoneNumberId,
+    accessToken,
+    graphVersion,
+    body: replyPlan.textFallback,
+    fetchImpl
+  });
+  return { sent: true, mode: 'plain_text', replyKind: replyPlan.replyKind };
+}
+
+/**
+ * Helper directo compatible con Nivel 1 para enviar únicamente la bienvenida.
  */
 export async function sendWelcomeReply({
   to,
@@ -54,34 +107,15 @@ export async function sendWelcomeReply({
   graphVersion = process.env.WHATSAPP_GRAPH_VERSION || DEFAULT_GRAPH_VERSION,
   fetchImpl = globalThis.fetch
 }) {
-  if (!accessToken || !phoneNumberId) {
-    return { sent: false, reason: 'MISSING_CREDENTIALS' };
-  }
-
-  const interactivePayload = buildWelcomeInteractiveMessage(to, firstName);
-
-  try {
-    await postToMetaMessagesApi({
-      phoneNumberId,
-      accessToken,
-      graphVersion,
-      body: interactivePayload,
-      fetchImpl
-    });
-    return { sent: true, mode: 'interactive_buttons' };
-  } catch (err) {
-    // Si falla por formato interactivo (HTTP 400), reintentar en texto plano numerado
-    if (err?.status === 400) {
-      const fallbackPayload = buildWelcomeTextFallbackMessage(to, firstName);
-      await postToMetaMessagesApi({
-        phoneNumberId,
-        accessToken,
-        graphVersion,
-        body: fallbackPayload,
-        fetchImpl
-      });
-      return { sent: true, mode: 'text_fallback' };
-    }
-    throw err;
-  }
+  return sendResolvedBotReply({
+    replyPlan: {
+      replyKind: 'welcome_menu',
+      interactive: buildWelcomeInteractiveMessage(to, firstName),
+      textFallback: buildWelcomeTextFallbackMessage(to, firstName)
+    },
+    accessToken,
+    phoneNumberId,
+    graphVersion,
+    fetchImpl
+  });
 }

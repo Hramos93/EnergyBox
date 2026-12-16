@@ -1,13 +1,46 @@
 import crypto from 'node:crypto';
-import { extractIncomingCustomerMessages } from '../_lib/botFlows.js';
-import { sendWelcomeReply } from '../_lib/whatsappClient.js';
+import {
+  extractIncomingCustomerMessages,
+  resolveBotReply
+} from '../_lib/botFlows.js';
+import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS
 const MAX_DEDUP_CACHE_SIZE = 250;
+const MAX_SESSION_CACHE_SIZE = 500;
+const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutos de memoria conversacional en instancia caliente
+
 const processedMessageIds = new Set();
+const recentSessions = new Map();
 
 export function clearProcessedMessagesCache() {
   processedMessageIds.clear();
+  recentSessions.clear();
+}
+
+function hashPhoneKey(phoneDigits) {
+  return crypto.createHash('sha256').update(String(phoneDigits), 'utf8').digest('hex');
+}
+
+function getRecentSession(phoneDigits, now = Date.now()) {
+  const key = hashPhoneKey(phoneDigits);
+  const entry = recentSessions.get(key);
+  if (!entry) return null;
+
+  if (now - entry.updatedAt > SESSION_TTL_MS) {
+    recentSessions.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function saveRecentSession(phoneDigits, state, now = Date.now()) {
+  const key = hashPhoneKey(phoneDigits);
+  if (!recentSessions.has(key) && recentSessions.size >= MAX_SESSION_CACHE_SIZE) {
+    const oldestKey = recentSessions.keys().next().value;
+    recentSessions.delete(oldestKey);
+  }
+  recentSessions.set(key, { state, updatedAt: now });
 }
 
 function registerMessageIdOnce(messageId) {
@@ -254,7 +287,9 @@ export default async function handler(req, res) {
 
     let repliesSent = 0;
     let repliesSkippedDuplicate = 0;
+    let repliesSuppressedForCoach = 0;
     let repliesFailed = 0;
+    const replyKinds = [];
 
     const hasGraphCredentials = Boolean(
       process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
@@ -267,18 +302,30 @@ export default async function handler(req, res) {
           continue;
         }
 
+        const currentSession = getRecentSession(msg.from);
+        const replyPlan = resolveBotReply({
+          to: msg.from,
+          firstName: msg.firstName,
+          intent: msg.intent,
+          session: currentSession
+        });
+
+        if (!replyPlan) {
+          repliesSuppressedForCoach += 1;
+          continue;
+        }
+
         try {
-          const result = await sendWelcomeReply({
-            to: msg.from,
-            firstName: msg.firstName
-          });
+          const result = await sendResolvedBotReply({ replyPlan });
           if (result.sent) {
             repliesSent += 1;
+            replyKinds.push(replyPlan.replyKind);
+            saveRecentSession(msg.from, replyPlan.nextSessionState);
           }
         } catch (err) {
           repliesFailed += 1;
           console.error(
-            '[WhatsApp Webhook] Fallo al enviar bienvenida Nivel 1:',
+            '[WhatsApp Webhook] Fallo al enviar respuesta automática:',
             err?.message || 'UNKNOWN_ERROR'
           );
         }
@@ -291,12 +338,14 @@ export default async function handler(req, res) {
         ...summary,
         botNivel1Active: hasGraphCredentials,
         repliesSent,
+        replyKinds,
+        repliesSuppressedForCoach,
         repliesSkippedDuplicate,
         repliesFailed
       })
     );
 
-    // TODO(nivel-2): Enrutar selección de opciones 1/2/3 y registrar lead en BD segura (Supabase).
+    // TODO(nivel-2b): Persistir lead (msg.from, msg.fullName, msg.intent, fecha VET) en Supabase con RLS.
     return sendJson(res, 200, { ok: true, status: 'EVENT_RECEIVED' });
   }
 
