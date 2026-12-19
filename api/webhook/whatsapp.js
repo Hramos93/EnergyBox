@@ -4,6 +4,7 @@ import {
   resolveBotReply
 } from '../_lib/botFlows.js';
 import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
+import { syncLeadWithSupabase } from '../_lib/supabaseLeads.js';
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS
 const MAX_DEDUP_CACHE_SIZE = 250;
@@ -292,20 +293,51 @@ export default async function handler(req, res) {
     let repliesSkippedDuplicate = 0;
     let repliesSuppressedForCoach = 0;
     let repliesFailed = 0;
+    let leadsSynced = 0;
+    let leadsSyncFailed = 0;
     const replyKinds = [];
 
     const hasGraphCredentials = Boolean(
       process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
     );
+    const hasSupabaseCredentials = Boolean(
+      process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
 
-    if (incomingMessages.length > 0 && hasGraphCredentials) {
+    if (incomingMessages.length > 0 && (hasGraphCredentials || hasSupabaseCredentials)) {
       for (const msg of incomingMessages) {
         if (!registerMessageIdOnce(msg.messageId)) {
           repliesSkippedDuplicate += 1;
           continue;
         }
 
-        const currentSession = getRecentSession(msg.from);
+        let currentSession = getRecentSession(msg.from);
+
+        if (hasSupabaseCredentials) {
+          const dbSync = await syncLeadWithSupabase({
+            telefono: msg.from,
+            nombre: msg.fullName,
+            intent: msg.intent,
+            messageId: msg.messageId
+          });
+
+          if (dbSync.synced) {
+            if (dbSync.duplicate) {
+              repliesSkippedDuplicate += 1;
+              continue;
+            }
+            leadsSynced += 1;
+            currentSession = dbSync.previousState ? { state: dbSync.previousState } : null;
+          } else if (dbSync.error) {
+            leadsSyncFailed += 1;
+            console.error('[WhatsApp Webhook] Error en Supabase sync:', dbSync.error);
+          }
+        }
+
+        if (!hasGraphCredentials) {
+          continue;
+        }
+
         const replyPlan = resolveBotReply({
           to: msg.from,
           firstName: msg.firstName,
@@ -315,6 +347,7 @@ export default async function handler(req, res) {
 
         if (!replyPlan) {
           repliesSuppressedForCoach += 1;
+          saveRecentSession(msg.from, 'coach_silent');
           continue;
         }
 
@@ -340,6 +373,9 @@ export default async function handler(req, res) {
       JSON.stringify({
         ...summary,
         botNivel1Active: hasGraphCredentials,
+        supabaseActive: hasSupabaseCredentials,
+        leadsSynced,
+        leadsSyncFailed,
         repliesSent,
         replyKinds,
         repliesSuppressedForCoach,
@@ -348,7 +384,6 @@ export default async function handler(req, res) {
       })
     );
 
-    // TODO(nivel-2b): Persistir lead (msg.from, msg.fullName, msg.intent, fecha VET) en Supabase con RLS.
     return sendJson(res, 200, { ok: true, status: 'EVENT_RECEIVED' });
   }
 
