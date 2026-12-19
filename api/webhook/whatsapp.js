@@ -206,11 +206,13 @@ function summarizeWebhookPayload(payload, signatureVerified) {
 /**
  * Vercel Serverless Function: /api/webhook/whatsapp
  *
- * TODO(security): Hacer obligatoria la variable WHATSAPP_APP_SECRET en producción
- *   para rechazar cualquier POST que no incluya firma válida X-Hub-Signature-256.
- * TODO(feature): Integrar lógica de respuesta/procesamiento de mensajes entrantes
- *   vía Meta Graph API (WHATSAPP_ACCESS_TOKEN y WHATSAPP_PHONE_NUMBER_ID).
- * TODO(ops): Configurar alerta o monitoreo de errores 4xx/5xx en Vercel Logs.
+ * Seguridad activa:
+ * - GET: Comparación constante de WHATSAPP_VERIFY_TOKEN + salida text/plain; nosniff.
+ * - POST: Validación criptográfica HMAC-SHA256 OBLIGATORIA (fail-closed) de X-Hub-Signature-256
+ *   usando WHATSAPP_APP_SECRET sobre el rawBody exacto (máx 256 KB).
+ * - Privacidad: 0 PII en Vercel Runtime Logs.
+ *
+ * TODO(nivel-2b): Persistir leads y estado conversacional 24h en Supabase con RLS.
  */
 export default async function handler(req, res) {
   applySecurityHeaders(res);
@@ -231,7 +233,7 @@ export default async function handler(req, res) {
       mode === 'subscribe' &&
       typeof token === 'string' &&
       challenge !== null &&
-      timingSafeCompare(token, expectedToken)
+      timingSafeCompare(token, expectedToken.trim())
     ) {
       // text/plain estricto evita Reflected XSS a través de hub.challenge
       return sendText(res, 200, String(challenge));
@@ -242,6 +244,13 @@ export default async function handler(req, res) {
 
   // 2. Recepción de eventos de WhatsApp Cloud API (POST)
   if (req.method === 'POST') {
+    const rawAppSecret = process.env.WHATSAPP_APP_SECRET;
+    if (typeof rawAppSecret !== 'string' || rawAppSecret.trim() === '') {
+      console.error('[WhatsApp Webhook] Error crítico: WHATSAPP_APP_SECRET no está configurado.');
+      return sendJson(res, 500, { ok: false, error: 'Server configuration error' });
+    }
+    const appSecret = rawAppSecret.trim();
+
     let rawBody;
     try {
       rawBody = await readRawBody(req);
@@ -252,26 +261,20 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { ok: false, error: 'Bad Request' });
     }
 
-    // Validación criptográfica HMAC-SHA256 (Opcional durante prueba inicial si no hay WHATSAPP_APP_SECRET)
-    // TODO(security): Exigir WHATSAPP_APP_SECRET de forma obligatoria tras completar la prueba inicial.
-    const appSecret = process.env.WHATSAPP_APP_SECRET;
-    let signatureVerified = false;
+    // Validación criptográfica HMAC-SHA256 OBLIGATORIA (Fail-Closed)
+    const signatureHeader = req.headers?.['x-hub-signature-256'];
+    const expectedSignature =
+      'sha256=' +
+      crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
 
-    if (typeof appSecret === 'string' && appSecret.trim() !== '') {
-      const signatureHeader = req.headers?.['x-hub-signature-256'];
-      const expectedSignature =
-        'sha256=' +
-        crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
-
-      if (
-        typeof signatureHeader !== 'string' ||
-        !timingSafeCompare(signatureHeader, expectedSignature)
-      ) {
-        console.warn('[WhatsApp Webhook] Firma X-Hub-Signature-256 inválida o ausente.');
-        return sendJson(res, 401, { ok: false, error: 'Invalid signature' });
-      }
-      signatureVerified = true;
+    if (
+      typeof signatureHeader !== 'string' ||
+      !timingSafeCompare(signatureHeader.trim(), expectedSignature)
+    ) {
+      console.warn('[WhatsApp Webhook] Firma X-Hub-Signature-256 inválida o ausente.');
+      return sendJson(res, 401, { ok: false, error: 'Invalid signature' });
     }
+    const signatureVerified = true;
 
     let payload = {};
     if (rawBody.length > 0) {
