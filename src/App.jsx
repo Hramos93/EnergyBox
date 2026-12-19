@@ -17,7 +17,7 @@ function App() {
         <div className="top-notice-bar">
           <span>✨ <strong>Tu 1ª Clase de Prueba es Gratis</strong> &bull; Todos los niveles en Las Clavellinas</span>
           <a
-            href="https://wa.me/584167130325?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
+            href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => trackWhatsAppLead('top_welcome_bar', 'clase_gratis')}
@@ -42,7 +42,7 @@ function App() {
               <li><a href="#faq" onClick={handleNavClick}>FAQ</a></li>
               <li className="mobile-drawer-cta">
                 <a
-                  href="https://wa.me/584167130325?text=Hola,%20me%20gustar%C3%ADa%20reservar%20!"
+                  href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Quisiera%20informaci%C3%B3n%20para%20entrenar."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-primary btn-block"
@@ -51,20 +51,20 @@ function App() {
                     trackWhatsAppLead('mobile_drawer');
                   }}
                 >
-                  💬 WhatsApp: 0416-7130325
+                  💬 WhatsApp: 0414-9147288
                 </a>
               </li>
             </ul>
 
             {/* Botón WhatsApp Desktop */}
             <a
-              href="https://wa.me/584167130325?text=Hola,%20me%20gustar%C3%ADa%20reservar%20!"
+              href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Quisiera%20informaci%C3%B3n%20para%20entrenar."
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-primary nav-desktop-cta"
               onClick={() => trackWhatsAppLead('navbar_desktop')}
             >
-              <span style={{ fontSize: '0.9em', marginRight: '6px' }}>💬</span> WhatsApp: 0416-7130325
+              <span style={{ fontSize: '0.9em', marginRight: '6px' }}>💬</span> WhatsApp: 0414-9147288
             </a>
 
             {/* Botón Hamburguesa Interactivo y Accesible */}
@@ -104,7 +104,7 @@ function App() {
           </p>
           <div className="hero-buttons">
             <a
-              href="https://wa.me/584167130325?text=Hola!%20Quiero%20agendar%20mi%20clase%20de%20prueba%20gratis%20en%20Energy%20Box"
+              href="https://wa.me/584149147288?text=Hola!%20Quiero%20agendar%20mi%20clase%20de%20prueba%20gratis%20en%20Energy%20Box"
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-primary btn-large btn-glow"
@@ -311,7 +311,7 @@ function App() {
                     <li>✓ Ideal para semanas puntuales</li>
                   </ul>
                   <a
-                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Semanal%20de%203%20clases%20(Ref%20$7)%20en%20Energy%20Box"
+                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Semanal%20de%203%20clases%20(Ref%20$7)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-block btn-pricing-action"
@@ -341,7 +341,7 @@ function App() {
                     <li>✓ Acceso a eventos y comunidad activa</li>
                   </ul>
                   <a
-                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Mensual%20de%2012%20clases%20(Ref%20$25)%20en%20Energy%20Box"
+                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Mensual%20de%2012%20clases%20(Ref%20$25)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-primary btn-block btn-pricing-action"
@@ -370,7 +370,7 @@ function App() {
                     <li>✓ Mejor valor por clase del Box</li>
                   </ul>
                   <a
-                    href="https://wa.me/584167130325?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20Plus-Mensual%20de%2016%20clases%20(Ref%20$30)%20en%20Energy%20Box"
+                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20Plus-Mensual%20de%2016%20clases%20(Ref%20$30)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-block btn-pricing-action"
@@ -443,25 +443,37 @@ function App() {
             <div className="company-details">
               <p><strong>Energy Box C.A. - Guarenas</strong></p>
               <p><strong>RIF:</strong> J-504118702</p>
-              <p><strong>Teléfono:</strong> 0416-7130325</p>
+              <p><strong>Asistente 24/7:</strong> 0414-9147288</p>
+              <p><strong>Coaches / Recepción:</strong> 0416-7130325</p>
             </div>
           </div>
 
           <div className="footer-form-container" style={{ textAlign: 'center' }}>
             <h3>Contáctanos</h3>
-            <p style={{ marginBottom: '2rem' }}>
-              Contáctanos directamente por WhatsApp para agendar tu primera clase con nuestros coaches.
+            <p style={{ marginBottom: '1.5rem' }}>
+              Inicia en segundos con nuestro asistente 24/7 o comunícate directo con recepción y coaches.
             </p>
             <a
-              href="https://wa.me/584167130325?text=Hola,%20quisiera%20m%C3%A1s%20informaci%C3%B3n%20por%20favor!"
+              href="https://wa.me/584149147288?text=Hola!%20Quiero%20agendar%20mi%20clase%20de%20prueba%20gratis%20en%20Energy%20Box"
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-primary btn-large"
-              style={{ display: 'inline-block' }}
-              onClick={() => trackWhatsAppLead('footer_contact')}
+              style={{ display: 'inline-block', marginBottom: '0.85rem' }}
+              onClick={() => trackWhatsAppLead('footer_contact', 'asistente_24_7')}
             >
-              <span style={{ fontSize: '1.2rem', marginRight: '8px' }}>💬</span> WhatsApp: 0416-7130325
+              <span style={{ fontSize: '1.2rem', marginRight: '8px' }}>⚡</span> Clase Gratis / Info 24/7: 0414-9147288
             </a>
+            <div>
+              <a
+                href="https://wa.me/584167130325?text=Hola%20Coach%20Energy%20Box!%20Quisiera%20atenci%C3%B3n%20directa%20de%20recepci%C3%B3n."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-legal-link"
+                onClick={() => trackWhatsAppLead('footer_coach_direct', 'coach_humano')}
+              >
+                💬 Atención directa Coaches / Administración: 0416-7130325
+              </a>
+            </div>
           </div>
         </div>
         <div className="footer-bottom">

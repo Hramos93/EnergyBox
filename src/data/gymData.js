@@ -14,6 +14,8 @@ export const BOX_INFO = {
   rif: 'J-504118702',
   phoneDisplay: '0416-7130325',
   phoneInternational: '+584167130325',
+  assistantPhoneDisplay: '0414-9147288',
+  assistantPhoneInternational: '+584149147288',
   coordinates: {
     lat: 10.460466,
     lng: -66.618428

@@ -14,11 +14,11 @@ export default function WhatsAppFloatingButton() {
   return (
     <aside aria-label="Canal de contacto directo">
       <a
-        href="https://wa.me/584167130325?text=Hola%20Energy%20Box!%20Quisiera%20informaci%C3%B3n%20para%20entrenar."
+        href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Quisiera%20informaci%C3%B3n%20para%20entrenar."
         target="_blank"
         rel="noopener noreferrer"
         className="whatsapp-floating-fab"
-        aria-label="Contactar a Energy Box por WhatsApp"
+        aria-label="Contactar al asistente de Energy Box por WhatsApp"
         onClick={handleClick}
       >
         <div className="fab-pulse" aria-hidden="true"></div>

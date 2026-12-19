@@ -1,19 +1,24 @@
 /**
  * =========================================================================
- * ENERGY BOX C.A. - FLUJOS CONVERSACIONALES DE WHATSAPP (NIVEL 1 & NIVEL 2A)
+ * ENERGY BOX C.A. - FLUJOS CONVERSACIONALES DE WHATSAPP (EMBUDO COMPLETO)
  * =========================================================================
- * Prioridad: Experiencia del Cliente (fricción cero con botones táctiles
- * nativos de WhatsApp + soporte numérico 1, 2, 3 + palabras clave naturales
- * + silencio inteligente para no interrumpir a los coaches humanos).
+ * - Nivel 1: Saludo personalizado + 3 Botones Interactivos (Horarios, Planes, Ubicación).
+ * - Nivel 2A: Respuestas exactas con navegación cruzada.
+ * - Embudo Micro-Compromiso: Selector táctil de Turno (Mañana / Tarde-Noche)
+ *   + Pase de 1ª Clase Gratis con enlace 1-clic al Coach humano (0416-7130325).
  */
 
 const PHONE_DIGITS_REGEX = /^\d{7,15}$/;
+export const COACH_WHATSAPP_NUMBER = '584167130325';
 
 export const BUTTON_IDS = {
   HORARIOS: 'EB_OPT_1_HORARIOS',
   PLANES: 'EB_OPT_2_PLANES',
   UBICACION: 'EB_OPT_3_UBICACION',
-  CLASE_GRATIS: 'EB_OPT_CLASE_GRATIS'
+  CLASE_GRATIS: 'EB_OPT_CLASE_GRATIS',
+  TURNO_MANANA: 'EB_TURNO_MANANA',
+  TURNO_NOCHE: 'EB_TURNO_NOCHE',
+  MENU_PRINCIPAL: 'EB_MENU_PRINCIPAL'
 };
 
 const MENU_BUTTONS_ALL = [
@@ -23,7 +28,7 @@ const MENU_BUTTONS_ALL = [
 ];
 
 /**
- * Limpia el nombre completo de perfil de WhatsApp (para futuro registro de leads en Nivel 2B)
+ * Limpia el nombre completo de perfil de WhatsApp (para registro en Supabase)
  * neutralizando caracteres de control o prefijos de inyección de fórmulas.
  */
 export function sanitizeProfileFullName(rawName) {
@@ -48,8 +53,7 @@ export function sanitizeProfileFirstName(rawName) {
 }
 
 /**
- * Normaliza texto libre (minúsculas, sin tildes repetidas ni puntuación externa)
- * para clasificar la intención del cliente con tolerancia a errores comunes.
+ * Normaliza texto libre (minúsculas y sin tildes) para clasificar intención.
  */
 function normalizeText(input) {
   if (typeof input !== 'string') return '';
@@ -62,12 +66,14 @@ function normalizeText(input) {
 
 /**
  * Clasifica la intención de un mensaje entrante de WhatsApp:
- * - 'horarios'     (Botón 1, "1", "horarios", "turnos")
- * - 'planes'       (Botón 2, "2", "planes", "precios", "tarifas", CTA web de plan)
- * - 'ubicacion'    (Botón 3, "3", "ubicacion", "direccion", "mapa", "clavellinas")
- * - 'clase_gratis' (Botón Quiero clase gratis, "4", CTA web de clase de prueba gratis)
- * - 'menu'         ("0", "menu", "hola", "buenas", saludo explícito)
- * - 'free_text'    (Cualquier otra respuesta abierta para un coach humano)
+ * - 'horarios'     (Botón 1, "1", "horarios")
+ * - 'planes'       (Botón 2, "2", "planes", "precios", CTA web de plan)
+ * - 'ubicacion'    (Botón 3, "3", "ubicacion", "direccion")
+ * - 'clase_gratis' (Botón Quiero clase gratis, "4", CTA web de clase gratis)
+ * - 'turno_manana' (Botón Turno Mañana o elección explícita de turno mañana)
+ * - 'turno_noche'  (Botón Turno Tarde/Noche o elección explícita de turno noche)
+ * - 'menu'         (Botón Ver menú inicial, "0", "menu", saludo inicial)
+ * - 'free_text'    (Consulta abierta para coach humano)
  */
 export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
   // 1. Selección exacta por botón interactivo de WhatsApp
@@ -76,6 +82,9 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     if (buttonId === BUTTON_IDS.PLANES) return 'planes';
     if (buttonId === BUTTON_IDS.UBICACION) return 'ubicacion';
     if (buttonId === BUTTON_IDS.CLASE_GRATIS) return 'clase_gratis';
+    if (buttonId === BUTTON_IDS.TURNO_MANANA) return 'turno_manana';
+    if (buttonId === BUTTON_IDS.TURNO_NOCHE) return 'turno_noche';
+    if (buttonId === BUTTON_IDS.MENU_PRINCIPAL) return 'menu';
   }
 
   const norm = normalizeText(textBody);
@@ -83,14 +92,32 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return type === 'text' ? 'free_text' : 'menu';
   }
 
-  // 2. Respuestas numéricas directas ("1", "1.", "opcion 1", etc.)
+  // 2. Respuestas numéricas directas ("1", "2", "3", "4", "0")
   if (/^(?:opcion\s*)?1[.)]?$/.test(norm)) return 'horarios';
   if (/^(?:opcion\s*)?2[.)]?$/.test(norm)) return 'planes';
   if (/^(?:opcion\s*)?3[.)]?$/.test(norm)) return 'ubicacion';
   if (/^(?:opcion\s*)?4[.)]?$/.test(norm)) return 'clase_gratis';
-  if (/^(?:0|menu|inicio|opciones|volver)[.!]*$/.test(norm)) return 'menu';
+  if (/^(?:0|menu|inicio|opciones|volver|ver\s+menu(?:\s+inicial)?)[.!]*$/.test(norm)) {
+    return 'menu';
+  }
 
-  // 3. Mensajes pre-llenados desde botones de la web energyboxvzla.com o consultas claras
+  // 3. Selección corta de turno por texto ("turno manana", "turno noche", "6:30 am", "6:30 pm")
+  if (
+    /^(?:turno\s+manana|en\s+la\s+manana|por\s+la\s+manana|6:?30\s*am|7:?30\s*am)[.!]*$/.test(
+      norm
+    )
+  ) {
+    return 'turno_manana';
+  }
+  if (
+    /^(?:turno\s+(?:tarde\/?)?noche|turno\s+tarde|en\s+la\s+noche|en\s+la\s+tarde|6:?30\s*pm|7:?30\s*pm)[.!]*$/.test(
+      norm
+    )
+  ) {
+    return 'turno_noche';
+  }
+
+  // 4. Mensajes pre-llenados desde energyboxvzla.com o consultas claras
   if (/\b(?:clase\s+de\s+prueba|clase\s+gratis|prueba\s+gratis)\b/.test(norm)) {
     return 'clase_gratis';
   }
@@ -114,12 +141,12 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'ubicacion';
   }
 
-  // 4. Saludos iniciales comunes
+  // 5. Saludos iniciales comunes
   if (
     /^(?:hola+|buenas|buenos\s+dias|buenas\s+tardes|buenas\s+noches|saludos|info|informacion)\b/.test(
       norm
     ) &&
-    norm.length <= 65
+    norm.length <= 75
   ) {
     return 'menu';
   }
@@ -202,9 +229,7 @@ export function extractIncomingCustomerMessages(payload) {
 
 /**
  * Helper interno para armar mensajes interactivos cumpliendo los límites de Meta:
- * - header <= 60 chars
- * - body <= 1024 chars
- * - footer <= 60 chars
+ * - header <= 60 chars, body <= 1024 chars, footer <= 60 chars
  * - máx 3 botones, cada title <= 20 chars
  */
 function createInteractiveButtonsPayload({ to, headerText, bodyText, footerText, buttons }) {
@@ -314,9 +339,12 @@ export function buildHorariosInteractiveMessage(to) {
 }
 
 /**
- * Opción 2: Planes y Precios Oficiales (Tasa BCV)
+ * Opción 2: Planes y Precios Oficiales (Tasa BCV) + Enlace a Administración/Coach
  */
 export function buildPlanesBodyText() {
+  const enrollLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    'Hola Energy Box! Ya revisé los planes a tasa BCV y quiero formalizar mi inscripción 💪'
+  )}`;
   return (
     `Nuestras tarifas tienen cobro en Bolívares a la *Tasa Oficial BCV del día* (sin costo oculto de matrícula):\n\n` +
     `🔹 *Básico-Semanal — Ref $7 / sem*\n` +
@@ -325,7 +353,8 @@ export function buildPlanesBodyText() {
     `• 12 clases al mes (3 por semana) + seguimiento de tu progreso.\n\n` +
     `⚡ *Plus-Mensual — Ref $30 / mes*\n` +
     `• 16 clases al mes (4 por semana, mejor valor por clase).\n\n` +
-    `✨ Todos incluyen supervisión de coaches y escalabilidad total. *¡Tu 1ª Clase de Prueba es GRATIS!*`
+    `✨ *¿Quieres probar primero?* Toca *Quiero clase gratis* abajo.\n` +
+    `💳 *¿Ya decidiste inscribirte directo?* Coordina tu pago BCV con recepción aquí:\n${enrollLink}`
   );
 }
 
@@ -334,11 +363,11 @@ export function buildPlanesInteractiveMessage(to) {
     to,
     headerText: '💪 Planes y Tarifas (Tasa BCV)',
     bodyText: buildPlanesBodyText(),
-    footerText: '¿Deseas ver horarios o agendar? 👇',
+    footerText: 'Prueba 1 clase gratis o ve horarios 👇',
     buttons: [
+      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' },
       { id: BUTTON_IDS.HORARIOS, title: '1. Horarios' },
-      { id: BUTTON_IDS.UBICACION, title: '3. Ubicación' },
-      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' }
+      { id: BUTTON_IDS.UBICACION, title: '3. Ubicación' }
     ]
   });
 }
@@ -362,27 +391,27 @@ export function buildUbicacionInteractiveMessage(to) {
     to,
     headerText: '📍 Ubicación — Las Clavellinas',
     bodyText: buildUbicacionBodyText(),
-    footerText: '¿Deseas ver horarios o planes? 👇',
+    footerText: '¿Deseas agendar o ver horarios? 👇',
     buttons: [
+      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' },
       { id: BUTTON_IDS.HORARIOS, title: '1. Horarios' },
-      { id: BUTTON_IDS.PLANES, title: '2. Planes y precios' },
-      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' }
+      { id: BUTTON_IDS.PLANES, title: '2. Planes y precios' }
     ]
   });
 }
 
 /**
- * Acción de Conversión: Agendar 1ª Clase de Prueba Gratis / Atención de Coach
+ * Embudo Micro-Compromiso (Paso 1): Selector Táctil de Turno (Mañana vs Tarde/Noche)
  */
 export function buildClaseGratisBodyText(firstName = '') {
   const namePart = firstName ? `, ${firstName}` : '';
   return (
-    `¡Excelente decisión${namePart}! 🔥🙌\n\n` +
-    `Para coordinar tu *1ª Clase de Prueba GRATIS* en Las Clavellinas (solo necesitas ropa deportiva cómoda, zapatos deportivos, hidratación y toalla), déjanos escrito en un mensaje:\n\n` +
-    `👉 *¿Qué día y turno te gustaría venir?*\n` +
-    `• Mañana (6:30 AM o 7:30 AM)\n` +
-    `• Tarde/Noche (6:30 PM o 7:30 PM)\n\n` +
-    `Un coach de *Energy Box* te responderá por aquí mismo para confirmar tu cupo 💪.`
+    `¡Vamos con todo${namePart}! 🔥🙌\n\n` +
+    `Tu *1ª Clase de Prueba en Energy Box es 100% GRATIS* y adaptada a tu ritmo desde el primer día (no necesitas experiencia previa).\n\n` +
+    `📍 *Sede:* Las Clavellinas, Guarenas (al lado de la cancha techada).\n\n` +
+    `Para generarte tu *Pase de Clase Gratis*, toca en qué turno prefieres entrenar:\n` +
+    `🌅 *Mañana:* 6:30 AM o 7:30 AM\n` +
+    `🌙 *Tarde / Noche:* 6:30 PM o 7:30 PM`
   );
 }
 
@@ -391,26 +420,67 @@ export function buildClaseGratisInteractiveMessage(to, firstName = '') {
     to,
     headerText: '🔥 Agenda tu 1ª Clase Gratis',
     bodyText: buildClaseGratisBodyText(firstName),
-    footerText: 'También puedes consultar abajo 👇',
-    buttons: MENU_BUTTONS_ALL
+    footerText: 'Elige tu turno en 1 toque 👇',
+    buttons: [
+      { id: BUTTON_IDS.TURNO_MANANA, title: 'Turno Mañana' },
+      { id: BUTTON_IDS.TURNO_NOCHE, title: 'Turno Tarde/Noche' },
+      { id: BUTTON_IDS.MENU_PRINCIPAL, title: 'Ver menú inicial' }
+    ]
   });
 }
 
 /**
- * Confirmación única cuando el cliente escribe su turno o una consulta abierta
- * tras haber interactuado con el asistente, dejando luego el chat en silencio para el coach.
+ * Embudo Micro-Compromiso (Paso 2): Pase de 1ª Clase Gratis + Traspaso 1-Clic al Coach (0416-7130325)
  */
-export function buildHumanHandoffAckMessage(to, firstName = '') {
-  const namePart = firstName ? ` ${firstName}` : '';
+export function buildFreeTrialPassMessage(to, firstName = '', shiftKey = 'turno_noche') {
+  const isMorning = shiftKey === 'turno_manana';
+  const shiftDisplay = isMorning
+    ? 'Mañana (6:30 AM o 7:30 AM)'
+    : 'Tarde / Noche (6:30 PM o 7:30 PM)';
+  const shiftShort = isMorning ? 'Turno Mañana (6:30/7:30 AM)' : 'Turno Tarde/Noche (6:30/7:30 PM)';
+  const athleteLabel = firstName || 'Invitado/a';
+
+  const coachMessage = firstName
+    ? `Hola Coach Energy Box! Soy ${firstName}, ya registré mi Pase de 1ra Clase Gratis para el ${shiftShort} y quiero confirmar qué día asisto 💪`
+    : `Hola Coach Energy Box! Ya registré mi Pase de 1ra Clase Gratis para el ${shiftShort} y quiero confirmar qué día asisto 💪`;
+
+  const coachWaLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    coachMessage
+  )}`;
+
   const body =
-    `¡Recibido${namePart}! 🙌 Un coach de *Energy Box* revisará tu mensaje y te atenderá por aquí en breve.\n\n` +
-    `_(Si en cualquier momento deseas volver a ver la información automática, escribe *menú*)._`;
+    `🎟️ *PASE DE 1ª CLASE GRATIS — ENERGY BOX*\n` +
+    `👤 *Atleta:* ${athleteLabel}\n` +
+    `🕒 *Turno elegido:* ${shiftDisplay} (Lun a Vie)\n` +
+    `📍 *Lugar:* Av. Principal Las Clavellinas, al lado de la cancha techada, Guarenas.\n\n` +
+    `🎒 *¿Qué llevar?* Ropa deportiva cómoda, zapatos deportivos, agua y toalla _(te recomendamos llegar 10 min antes)_.\n\n` +
+    `✅ *ÚLTIMO PASO PARA APARTAR TU CUPO:*\n` +
+    `Toca este enlace directo al WhatsApp de nuestro Coach para confirmar el día exacto en que nos visitas:\n` +
+    `👉 ${coachWaLink}\n\n` +
+    `_(Escribe *menú* aquí cuando quieras volver a consultar horarios o planes)._`;
+
   return createPlainTextPayload(to, body, false);
 }
 
 /**
- * Resuelve qué payload(s) enviar según la intención detectada y el historial reciente.
- * Retorna `null` si el bot debe guardar silencio para no interrumpir al coach humano.
+ * Confirmación única cuando el cliente escribe texto libre tras interactuar con el bot,
+ * redirigiéndolo suavemente al Coach (0416-7130325) y pasando a silencio.
+ */
+export function buildHumanHandoffAckMessage(to, firstName = '') {
+  const namePart = firstName ? ` ${firstName}` : '';
+  const directCoachLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    'Hola Coach Energy Box! Tengo una consulta personalizada para entrenar en el box'
+  )}`;
+  const body =
+    `¡Recibido${namePart}! 🙌 Ya guardamos tu contacto en *Energy Box*.\n\n` +
+    `Un coach de *Energy Box* te atenderá de forma personalizada en 1 toque aquí:\n` +
+    `👉 ${directCoachLink}\n\n` +
+    `_(O escribe *menú* en este chat si deseas volver a ver horarios, planes o ubicación)._`;
+  return createPlainTextPayload(to, body, false);
+}
+
+/**
+ * Resuelve qué payload enviar según la intención detectada y el estado de sesión.
  */
 export function resolveBotReply({ to, firstName = '', intent, session = null }) {
   switch (intent) {
@@ -456,11 +526,22 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
         interactive: buildClaseGratisInteractiveMessage(to, firstName),
         textFallback: createPlainTextPayload(
           to,
-          `🔥 *Agenda tu 1ª Clase Gratis*\n\n${buildClaseGratisBodyText(firstName)}`,
+          `🔥 *Agenda tu 1ª Clase Gratis*\n\n${buildClaseGratisBodyText(firstName)}\n\nResponde *Turno Mañana* o *Turno Noche*.`,
           false
         ),
         nextSessionState: 'awaiting_coach'
       };
+
+    case 'turno_manana':
+    case 'turno_noche': {
+      const passPayload = buildFreeTrialPassMessage(to, firstName, intent);
+      return {
+        replyKind: intent,
+        interactive: null,
+        textFallback: passPayload,
+        nextSessionState: 'coach_silent'
+      };
+    }
 
     case 'menu':
       return {
@@ -472,7 +553,6 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
 
     case 'free_text':
     default: {
-      // Si no hay sesión previa reciente, es su primer mensaje ("Buenas, quiero entrenar...") -> Bienvenida
       if (!session) {
         return {
           replyKind: 'welcome_menu',
@@ -482,12 +562,10 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
         };
       }
 
-      // Si ya se envió el acuse de atención humana recientemente, guardar silencio total para el coach
       if (session.state === 'coach_silent') {
         return null;
       }
 
-      // Enviar un único acuse breve de recepción y pasar a silencio para que el coach atienda sin interrupciones
       return {
         replyKind: 'human_handoff_ack',
         interactive: null,
