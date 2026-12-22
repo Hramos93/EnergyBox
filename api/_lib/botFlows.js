@@ -10,6 +10,39 @@
 
 const PHONE_DIGITS_REGEX = /^\d{7,15}$/;
 export const COACH_WHATSAPP_NUMBER = '584167130325';
+export const CHRISTMAS_BREAK_START_VET = '2026-12-19';
+export const CHRISTMAS_BREAK_END_VET = '2027-01-04';
+
+/**
+ * Obtiene la fecha actual en formato YYYY-MM-DD bajo el huso horario de Venezuela (America/Caracas).
+ */
+export function getVenezuelaDateString(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Caracas',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(now);
+
+  const year = parts.find((p) => p.type === 'year')?.value || '2027';
+  const month = parts.find((p) => p.type === 'month')?.value || '01';
+  const day = parts.find((p) => p.type === 'day')?.value || '05';
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Determina si está activa la Temporada Navideña (19 dic 2026 al 4 ene 2027 inclusive, hora VET).
+ * El lunes 5 de enero de 2027 a las 00:00 VET retorna automáticamente `false`.
+ * Permite override manual opcional vía variable de entorno SEASONAL_MODE ('normal' | 'christmas_2026').
+ */
+export function isChristmasBreakActive(now = new Date()) {
+  const envOverride = (process.env.SEASONAL_MODE || '').trim().toLowerCase();
+  if (envOverride === 'normal') return false;
+  if (envOverride === 'christmas_2026') return true;
+
+  const vetDate = getVenezuelaDateString(now);
+  return vetDate >= CHRISTMAS_BREAK_START_VET && vetDate <= CHRISTMAS_BREAK_END_VET;
+}
 
 export const BUTTON_IDS = {
   HORARIOS: 'EB_OPT_1_HORARIOS',
@@ -277,10 +310,24 @@ export function createPlainTextPayload(to, bodyText, previewUrl = false) {
 }
 
 /**
- * Texto base de bienvenida Nivel 1.
+ * Texto base de bienvenida Nivel 1 (adapta automáticamente aviso navideño hasta el 4 de enero).
  */
-export function buildWelcomeBodyText(firstName = '') {
+export function buildWelcomeBodyText(firstName = '', options = {}) {
   const greetingName = firstName ? ` ${firstName}` : '';
+  const christmasActive = isChristmasBreakActive(options.now);
+
+  if (christmasActive) {
+    return (
+      `¡Hola${greetingName}! 👋🎄 Bienvenido a *Energy Box* 🏋️‍♂️🔥\n` +
+      `Tu box de CrossFit y Entrenamiento Funcional en *Las Clavellinas, Guarenas*.\n\n` +
+      `✨ *Temporada Navideña:* Estamos en receso hasta el *4 de enero* y regresamos con todo el *Lunes 5 de enero*. Recuerda que tu *1ª Clase de Prueba es GRATIS* y ya puedes dejar apartado tu cupo de reapertura.\n\n` +
+      `¿Qué te gustaría conocer hoy? Toca un botón o escribe el número:\n` +
+      `*1.* Horarios de clases\n` +
+      `*2.* Planes y precios (Tasa BCV)\n` +
+      `*3.* Ubicación exacta`
+    );
+  }
+
   return (
     `¡Hola${greetingName}! 👋 Bienvenido a *Energy Box* 🏋️‍♂️🔥\n` +
     `Tu box de CrossFit y Entrenamiento Funcional en *Las Clavellinas, Guarenas*.\n\n` +
@@ -292,25 +339,32 @@ export function buildWelcomeBodyText(firstName = '') {
   );
 }
 
-export function buildWelcomeInteractiveMessage(to, firstName = '') {
+export function buildWelcomeInteractiveMessage(to, firstName = '', options = {}) {
   return createInteractiveButtonsPayload({
     to,
-    headerText: '⚡ Energy Box Guarenas',
-    bodyText: buildWelcomeBodyText(firstName),
+    headerText: isChristmasBreakActive(options.now)
+      ? '🎄 Energy Box Guarenas'
+      : '⚡ Energy Box Guarenas',
+    bodyText: buildWelcomeBodyText(firstName, options),
     footerText: 'Toca una opción o responde 1, 2 o 3 👇',
     buttons: MENU_BUTTONS_ALL
   });
 }
 
-export function buildWelcomeTextFallbackMessage(to, firstName = '') {
-  return createPlainTextPayload(to, buildWelcomeBodyText(firstName), false);
+export function buildWelcomeTextFallbackMessage(to, firstName = '', options = {}) {
+  return createPlainTextPayload(to, buildWelcomeBodyText(firstName, options), false);
 }
 
 /**
  * Opción 1: Horarios Oficiales de Energy Box Guarenas
  */
-export function buildHorariosBodyText() {
+export function buildHorariosBodyText(options = {}) {
+  const seasonalPrefix = isChristmasBreakActive(options.now)
+    ? `🎄 *Aviso Navideño:* En pausa hasta el *4 de enero*. Retomamos todos nuestros turnos el *Lunes 5 de enero*.\n\n`
+    : '';
+
   return (
+    seasonalPrefix +
     `Entrenamos de *Lunes a Viernes* en nuestra sede de Las Clavellinas:\n\n` +
     `🌅 *Turno Mañana:*\n` +
     `• 6:30 AM - 7:30 AM\n` +
@@ -324,11 +378,11 @@ export function buildHorariosBodyText() {
   );
 }
 
-export function buildHorariosInteractiveMessage(to) {
+export function buildHorariosInteractiveMessage(to, options = {}) {
   return createInteractiveButtonsPayload({
     to,
     headerText: '📅 Horarios — Energy Box',
-    bodyText: buildHorariosBodyText(),
+    bodyText: buildHorariosBodyText(options),
     footerText: '¿Qué más deseas consultar? 👇',
     buttons: [
       { id: BUTTON_IDS.PLANES, title: '2. Planes y precios' },
@@ -403,8 +457,19 @@ export function buildUbicacionInteractiveMessage(to) {
 /**
  * Embudo Micro-Compromiso (Paso 1): Selector Táctil de Turno (Mañana vs Tarde/Noche)
  */
-export function buildClaseGratisBodyText(firstName = '') {
+export function buildClaseGratisBodyText(firstName = '', options = {}) {
   const namePart = firstName ? `, ${firstName}` : '';
+  if (isChristmasBreakActive(options.now)) {
+    return (
+      `¡Vamos con todo${namePart}! 🔥🎄\n\n` +
+      `Estamos en pausa navideña hasta el *4 de enero*, pero ya abrimos la *Lista Prioritaria de Reapertura (Lunes 5 de Enero)*. Tu *1ª Clase de Prueba es 100% GRATIS* y adaptada a tu ritmo desde cero.\n\n` +
+      `📍 *Sede:* Las Clavellinas, Guarenas (al lado de la cancha techada).\n\n` +
+      `Para generarte tu *Pase de Clase Gratis de Enero*, toca en qué turno prefieres entrenar:\n` +
+      `🌅 *Mañana:* 6:30 AM o 7:30 AM\n` +
+      `🌙 *Tarde / Noche:* 6:30 PM o 7:30 PM`
+    );
+  }
+
   return (
     `¡Vamos con todo${namePart}! 🔥🙌\n\n` +
     `Tu *1ª Clase de Prueba en Energy Box es 100% GRATIS* y adaptada a tu ritmo desde el primer día (no necesitas experiencia previa).\n\n` +
@@ -415,11 +480,13 @@ export function buildClaseGratisBodyText(firstName = '') {
   );
 }
 
-export function buildClaseGratisInteractiveMessage(to, firstName = '') {
+export function buildClaseGratisInteractiveMessage(to, firstName = '', options = {}) {
   return createInteractiveButtonsPayload({
     to,
-    headerText: '🔥 Agenda tu 1ª Clase Gratis',
-    bodyText: buildClaseGratisBodyText(firstName),
+    headerText: isChristmasBreakActive(options.now)
+      ? '🎄 Cupo Reapertura 5 de Enero'
+      : '🔥 Agenda tu 1ª Clase Gratis',
+    bodyText: buildClaseGratisBodyText(firstName, options),
     footerText: 'Elige tu turno en 1 toque 👇',
     buttons: [
       { id: BUTTON_IDS.TURNO_MANANA, title: 'Turno Mañana' },
@@ -432,30 +499,46 @@ export function buildClaseGratisInteractiveMessage(to, firstName = '') {
 /**
  * Embudo Micro-Compromiso (Paso 2): Pase de 1ª Clase Gratis + Traspaso 1-Clic al Coach (0416-7130325)
  */
-export function buildFreeTrialPassMessage(to, firstName = '', shiftKey = 'turno_noche') {
+export function buildFreeTrialPassMessage(
+  to,
+  firstName = '',
+  shiftKey = 'turno_noche',
+  options = {}
+) {
+  const christmasActive = isChristmasBreakActive(options.now);
   const isMorning = shiftKey === 'turno_manana';
   const shiftDisplay = isMorning
     ? 'Mañana (6:30 AM o 7:30 AM)'
     : 'Tarde / Noche (6:30 PM o 7:30 PM)';
   const shiftShort = isMorning ? 'Turno Mañana (6:30/7:30 AM)' : 'Turno Tarde/Noche (6:30/7:30 PM)';
   const athleteLabel = firstName || 'Invitado/a';
+  const reopenTag = christmasActive ? ' (Lista Prioritaria Reapertura Lunes 5 de Enero)' : '';
 
   const coachMessage = firstName
-    ? `Hola Coach Energy Box! Soy ${firstName}, ya registré mi Pase de 1ra Clase Gratis para el ${shiftShort} y quiero confirmar qué día asisto 💪`
-    : `Hola Coach Energy Box! Ya registré mi Pase de 1ra Clase Gratis para el ${shiftShort} y quiero confirmar qué día asisto 💪`;
+    ? `Hola Coach Energy Box! Soy ${firstName}, ya registré mi Pase de 1ra Clase Gratis${reopenTag} para el ${shiftShort} y quiero confirmar mi cupo 💪`
+    : `Hola Coach Energy Box! Ya registré mi Pase de 1ra Clase Gratis${reopenTag} para el ${shiftShort} y quiero confirmar mi cupo 💪`;
 
   const coachWaLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
     coachMessage
   )}`;
 
+  const validityLine = christmasActive
+    ? `🎄 *Vigencia:* Lista Prioritaria de Reapertura — *Desde el Lunes 5 de Enero* _(en pausa navideña hasta el 4 de ene)_.\n`
+    : '';
+
+  const closingStepText = christmasActive
+    ? `Toca este enlace directo al WhatsApp de nuestro Coach para dejar apartado tu cupo en la semana de reapertura (desde el lunes 5 de enero):`
+    : `Toca este enlace directo al WhatsApp de nuestro Coach para confirmar el día exacto en que nos visitas:`;
+
   const body =
     `🎟️ *PASE DE 1ª CLASE GRATIS — ENERGY BOX*\n` +
     `👤 *Atleta:* ${athleteLabel}\n` +
     `🕒 *Turno elegido:* ${shiftDisplay} (Lun a Vie)\n` +
+    validityLine +
     `📍 *Lugar:* Av. Principal Las Clavellinas, al lado de la cancha techada, Guarenas.\n\n` +
     `🎒 *¿Qué llevar?* Ropa deportiva cómoda, zapatos deportivos, agua y toalla _(te recomendamos llegar 10 min antes)_.\n\n` +
     `✅ *ÚLTIMO PASO PARA APARTAR TU CUPO:*\n` +
-    `Toca este enlace directo al WhatsApp de nuestro Coach para confirmar el día exacto en que nos visitas:\n` +
+    `${closingStepText}\n` +
     `👉 ${coachWaLink}\n\n` +
     `_(Escribe *menú* aquí cuando quieras volver a consultar horarios o planes)._`;
 
@@ -482,15 +565,16 @@ export function buildHumanHandoffAckMessage(to, firstName = '') {
 /**
  * Resuelve qué payload enviar según la intención detectada y el estado de sesión.
  */
-export function resolveBotReply({ to, firstName = '', intent, session = null }) {
+export function resolveBotReply({ to, firstName = '', intent, session = null, now = new Date() }) {
+  const opts = { now };
   switch (intent) {
     case 'horarios':
       return {
         replyKind: 'horarios',
-        interactive: buildHorariosInteractiveMessage(to),
+        interactive: buildHorariosInteractiveMessage(to, opts),
         textFallback: createPlainTextPayload(
           to,
-          `📅 *Horarios — Energy Box*\n\n${buildHorariosBodyText()}`,
+          `📅 *Horarios — Energy Box*\n\n${buildHorariosBodyText(opts)}`,
           false
         ),
         nextSessionState: 'menu_active'
@@ -523,10 +607,10 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
     case 'clase_gratis':
       return {
         replyKind: 'clase_gratis',
-        interactive: buildClaseGratisInteractiveMessage(to, firstName),
+        interactive: buildClaseGratisInteractiveMessage(to, firstName, opts),
         textFallback: createPlainTextPayload(
           to,
-          `🔥 *Agenda tu 1ª Clase Gratis*\n\n${buildClaseGratisBodyText(firstName)}\n\nResponde *Turno Mañana* o *Turno Noche*.`,
+          `🔥 *Agenda tu 1ª Clase Gratis*\n\n${buildClaseGratisBodyText(firstName, opts)}\n\nResponde *Turno Mañana* o *Turno Noche*.`,
           false
         ),
         nextSessionState: 'awaiting_coach'
@@ -534,7 +618,7 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
 
     case 'turno_manana':
     case 'turno_noche': {
-      const passPayload = buildFreeTrialPassMessage(to, firstName, intent);
+      const passPayload = buildFreeTrialPassMessage(to, firstName, intent, opts);
       return {
         replyKind: intent,
         interactive: null,
@@ -546,8 +630,8 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
     case 'menu':
       return {
         replyKind: 'welcome_menu',
-        interactive: buildWelcomeInteractiveMessage(to, firstName),
-        textFallback: buildWelcomeTextFallbackMessage(to, firstName),
+        interactive: buildWelcomeInteractiveMessage(to, firstName, opts),
+        textFallback: buildWelcomeTextFallbackMessage(to, firstName, opts),
         nextSessionState: 'menu_active'
       };
 
@@ -556,8 +640,8 @@ export function resolveBotReply({ to, firstName = '', intent, session = null }) 
       if (!session) {
         return {
           replyKind: 'welcome_menu',
-          interactive: buildWelcomeInteractiveMessage(to, firstName),
-          textFallback: buildWelcomeTextFallbackMessage(to, firstName),
+          interactive: buildWelcomeInteractiveMessage(to, firstName, opts),
+          textFallback: buildWelcomeTextFallbackMessage(to, firstName, opts),
           nextSessionState: 'menu_active'
         };
       }

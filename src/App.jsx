@@ -2,8 +2,27 @@ import React, { useState } from 'react';
 import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
 import { trackWhatsAppLead } from './services/analytics';
 
+function isChristmasSeasonVET(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Caracas',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(now);
+    const y = parts.find((p) => p.type === 'year')?.value || '2027';
+    const m = parts.find((p) => p.type === 'month')?.value || '01';
+    const d = parts.find((p) => p.type === 'day')?.value || '05';
+    const vetDate = `${y}-${m}-${d}`;
+    return vetDate >= '2026-12-19' && vetDate <= '2027-01-04';
+  } catch {
+    return false;
+  }
+}
+
 function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const christmasBreakActive = isChristmasSeasonVET();
 
   const handleNavClick = () => {
     setMobileMenuOpen(false);
@@ -13,17 +32,36 @@ function App() {
     <>
       {/* Header Unificado Fijo */}
       <div className="site-header-fixed">
-        {/* Barra de Bienvenida Superior - Simple y Amena */}
+        {/* Barra de Bienvenida Superior - Adapta automáticamente Temporada Navideña hasta el 4 de Enero */}
         <div className="top-notice-bar">
-          <span>✨ <strong>Tu 1ª Clase de Prueba es Gratis</strong> &bull; Todos los niveles en Las Clavellinas</span>
-          <a
-            href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => trackWhatsAppLead('top_welcome_bar', 'clase_gratis')}
-          >
-            Agendar por WhatsApp &rarr;
-          </a>
+          {christmasBreakActive ? (
+            <>
+              <span>
+                🎄 <strong>Receso Navideño hasta el 4 de Ene</strong> &bull;{' '}
+                <strong>Tu 1ª Clase de Prueba es Gratis</strong> (Reapertura Lunes 5 de Ene) &bull; Todos los niveles en Las Clavellinas
+              </span>
+              <a
+                href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackWhatsAppLead('top_welcome_bar', 'clase_gratis_enero')}
+              >
+                Apartar Cupo 5 de Ene &rarr;
+              </a>
+            </>
+          ) : (
+            <>
+              <span>✨ <strong>Tu 1ª Clase de Prueba es Gratis</strong> &bull; Todos los niveles en Las Clavellinas</span>
+              <a
+                href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackWhatsAppLead('top_welcome_bar', 'clase_gratis')}
+              >
+                Agendar por WhatsApp &rarr;
+              </a>
+            </>
+          )}
         </div>
 
         {/* Header / Navbar */}
@@ -255,6 +293,11 @@ function App() {
             <div className="schedule-box">
               <h3>Horarios de Clases</h3>
               <p className="schedule-box-subtitle">Lunes a Viernes &bull; Entrenamientos en Guarenas</p>
+              {christmasBreakActive && (
+                <p className="seasonal-holiday-banner">
+                  🎄 <strong>Pausa Navideña hasta el 4 de enero:</strong> Retomamos todos los turnos el <strong>Lunes 5 de enero</strong>. ¡Ya puedes apartar tu cupo de reapertura por WhatsApp!
+                </p>
+              )}
               <table className="schedule-table">
                 <thead>
                   <tr>

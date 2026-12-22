@@ -1514,6 +1514,22 @@ ul {
     color: var(--primary-hover);
 }
 
+.seasonal-holiday-banner {
+    background-color: rgba(250, 204, 21, 0.12);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    color: var(--white);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.seasonal-holiday-banner strong {
+    color: var(--primary-color);
+}
+
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
