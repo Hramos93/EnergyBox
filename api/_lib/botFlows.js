@@ -86,6 +86,22 @@ export function sanitizeProfileFirstName(rawName) {
 }
 
 /**
+ * Sanitiza el texto del mensaje escrito por el cliente antes de guardarlo en Supabase
+ * o enviarlo a Telegram (remueve caracteres de control, neutraliza fórmulas =/+/-/@ para CSV
+ * y trunca a 280 caracteres).
+ */
+export function sanitizeCustomerMessageText(rawText) {
+  if (typeof rawText !== 'string') return '';
+  return rawText
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[=+\-@]+/, '')
+    .trim()
+    .slice(0, 280);
+}
+
+/**
  * Normaliza texto libre (minúsculas y sin tildes) para clasificar intención.
  */
 function normalizeText(input) {
@@ -242,6 +258,8 @@ export function extractIncomingCustomerMessages(payload) {
         }
 
         const intent = classifyCustomerIntent({ type, buttonId, textBody });
+        const messagePreview = sanitizeCustomerMessageText(textBody);
+        const isEnrollmentCta = /\binscribirme\b/i.test(textBody);
 
         results.push({
           messageId,
@@ -251,6 +269,8 @@ export function extractIncomingCustomerMessages(payload) {
           type,
           buttonId,
           intent,
+          messagePreview,
+          isEnrollmentCta,
           timestamp: typeof msg?.timestamp === 'string' ? msg.timestamp : ''
         });
       }

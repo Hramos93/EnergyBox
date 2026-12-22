@@ -1,22 +1,16 @@
 /**
  * =========================================================================
- * ENERGY BOX C.A. - CONECTOR SERVERLESS SEGURO HACIA SUPABASE (NIVEL 2B)
+ * ENERGY BOX C.A. - CONECTOR SERVERLESS SEGURO HACIA SUPABASE (NIVEL 2B+)
  * =========================================================================
  * - Compatible tanto con llaves modernas `sb_secret_...` (cabecera `apikey` pura)
  *   como con llaves legacy JWT `eyJ...` (`apikey` + `Authorization: Bearer`).
- * - Opera mediante la función RPC atómica `sync_whatsapp_lead_session` (<40ms)
- *   bajo Row Level Security (RLS) estricto.
- * - Cero PII expuesto en mensajes de error o logs.
+ * - Guarda `p_ultimo_mensaje` y cuenta con fallback automático a la firma anterior
+ *   de 5 parámetros si el código se despliega antes de correr la migración SQL.
  */
 
 const SUPABASE_TIMEOUT_MS = 3000;
 const DEFAULT_SESSION_TTL_MINUTES = 720; // 12 horas de memoria conversacional
 
-/**
- * Construye las cabeceras de autenticación correctas según el formato de llave de Supabase.
- * Nota crítica: Las llaves nuevas `sb_secret_...` NO son JWTs y fallan con 401 si se
- * envían en `Authorization: Bearer`; deben viajar únicamente en `apikey`.
- */
 export function buildSupabaseHeaders(secretKey) {
   const cleanKey = String(secretKey || '').trim();
   const headers = {
@@ -31,14 +25,12 @@ export function buildSupabaseHeaders(secretKey) {
   return headers;
 }
 
-/**
- * Sincroniza el prospecto y recupera su estado de sesión previo en un solo viaje HTTP.
- */
 export async function syncLeadWithSupabase({
   telefono,
   nombre = '',
   intent = 'menu',
   messageId = '',
+  ultimoMensaje = '',
   sessionTtlMinutes = DEFAULT_SESSION_TTL_MINUTES,
   supabaseUrl = process.env.SUPABASE_URL,
   supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -63,20 +55,35 @@ export async function syncLeadWithSupabase({
   }
 
   const rpcUrl = `${baseOrigin}/rest/v1/rpc/sync_whatsapp_lead_session`;
+  const headers = buildSupabaseHeaders(rawKey);
+  const baseParams = {
+    p_telefono: String(telefono || '').trim(),
+    p_nombre: String(nombre || '').trim(),
+    p_intent: String(intent || 'menu').trim(),
+    p_message_id: String(messageId || '').trim(),
+    p_session_ttl_minutes: sessionTtlMinutes
+  };
 
   try {
-    const response = await fetchImpl(rpcUrl, {
+    let response = await fetchImpl(rpcUrl, {
       method: 'POST',
-      headers: buildSupabaseHeaders(rawKey),
+      headers,
       body: JSON.stringify({
-        p_telefono: String(telefono || '').trim(),
-        p_nombre: String(nombre || '').trim(),
-        p_intent: String(intent || 'menu').trim(),
-        p_message_id: String(messageId || '').trim(),
-        p_session_ttl_minutes: sessionTtlMinutes
+        ...baseParams,
+        p_ultimo_mensaje: String(ultimoMensaje || '').trim()
       }),
       signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS)
     });
+
+    // Fallback retrocompatible si aún está activa la versión de 5 parámetros en Supabase
+    if (response.status === 404) {
+      response = await fetchImpl(rpcUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(baseParams),
+        signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS)
+      });
+    }
 
     if (!response.ok) {
       let detailCode = String(response.status);

@@ -5,6 +5,7 @@ import {
 } from '../_lib/botFlows.js';
 import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
 import { syncLeadWithSupabase } from '../_lib/supabaseLeads.js';
+import { sendCoachTelegramAlert } from '../_lib/telegramAlerts.js';
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS
 const MAX_DEDUP_CACHE_SIZE = 250;
@@ -295,6 +296,8 @@ export default async function handler(req, res) {
     let repliesFailed = 0;
     let leadsSynced = 0;
     let leadsSyncFailed = 0;
+    let coachAlertsSent = 0;
+    let coachAlertsFailed = 0;
     const replyKinds = [];
 
     const hasGraphCredentials = Boolean(
@@ -303,8 +306,14 @@ export default async function handler(req, res) {
     const hasSupabaseCredentials = Boolean(
       process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
     );
+    const hasTelegramCredentials = Boolean(
+      process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID
+    );
 
-    if (incomingMessages.length > 0 && (hasGraphCredentials || hasSupabaseCredentials)) {
+    if (
+      incomingMessages.length > 0 &&
+      (hasGraphCredentials || hasSupabaseCredentials || hasTelegramCredentials)
+    ) {
       for (const msg of incomingMessages) {
         if (!registerMessageIdOnce(msg.messageId)) {
           repliesSkippedDuplicate += 1;
@@ -318,7 +327,8 @@ export default async function handler(req, res) {
             telefono: msg.from,
             nombre: msg.fullName,
             intent: msg.intent,
-            messageId: msg.messageId
+            messageId: msg.messageId,
+            ultimoMensaje: msg.messagePreview
           });
 
           if (dbSync.synced) {
@@ -334,36 +344,65 @@ export default async function handler(req, res) {
           }
         }
 
-        if (!hasGraphCredentials) {
-          continue;
-        }
+        const replyPlan = hasGraphCredentials
+          ? resolveBotReply({
+              to: msg.from,
+              firstName: msg.firstName,
+              intent: msg.intent,
+              session: currentSession
+            })
+          : null;
 
-        const replyPlan = resolveBotReply({
-          to: msg.from,
-          firstName: msg.firstName,
-          intent: msg.intent,
-          session: currentSession
-        });
-
-        if (!replyPlan) {
+        if (hasGraphCredentials && !replyPlan) {
           repliesSuppressedForCoach += 1;
           saveRecentSession(msg.from, 'coach_silent');
-          continue;
         }
 
-        try {
-          const result = await sendResolvedBotReply({ replyPlan });
-          if (result.sent) {
-            repliesSent += 1;
-            replyKinds.push(replyPlan.replyKind);
-            saveRecentSession(msg.from, replyPlan.nextSessionState);
-          }
-        } catch (err) {
-          repliesFailed += 1;
-          console.error(
-            '[WhatsApp Webhook] Fallo al enviar respuesta automática:',
-            err?.message || 'UNKNOWN_ERROR'
+        // Ejecutar en paralelo respuesta al cliente en WhatsApp + alerta push al Coach en Telegram
+        const tasks = [];
+
+        if (hasGraphCredentials && replyPlan) {
+          tasks.push(
+            sendResolvedBotReply({ replyPlan })
+              .then((result) => {
+                if (result.sent) {
+                  repliesSent += 1;
+                  replyKinds.push(replyPlan.replyKind);
+                  saveRecentSession(msg.from, replyPlan.nextSessionState);
+                }
+              })
+              .catch((err) => {
+                repliesFailed += 1;
+                console.error(
+                  '[WhatsApp Webhook] Fallo al enviar respuesta automática:',
+                  err?.message || 'UNKNOWN_ERROR'
+                );
+              })
           );
+        }
+
+        if (hasTelegramCredentials) {
+          tasks.push(
+            sendCoachTelegramAlert({
+              telefono: msg.from,
+              fullName: msg.fullName,
+              firstName: msg.firstName,
+              intent: msg.intent,
+              messagePreview: msg.messagePreview,
+              isEnrollmentCta: msg.isEnrollmentCta
+            }).then((alertRes) => {
+              if (alertRes.alerted) {
+                coachAlertsSent += 1;
+              } else if (alertRes.error) {
+                coachAlertsFailed += 1;
+                console.error('[WhatsApp Webhook] Error en alerta Telegram:', alertRes.error);
+              }
+            })
+          );
+        }
+
+        if (tasks.length > 0) {
+          await Promise.allSettled(tasks);
         }
       }
     }
@@ -374,8 +413,11 @@ export default async function handler(req, res) {
         ...summary,
         botNivel1Active: hasGraphCredentials,
         supabaseActive: hasSupabaseCredentials,
+        telegramAlertsActive: hasTelegramCredentials,
         leadsSynced,
         leadsSyncFailed,
+        coachAlertsSent,
+        coachAlertsFailed,
         repliesSent,
         replyKinds,
         repliesSuppressedForCoach,
