@@ -455,8 +455,9 @@ export function buildUbicacionBodyText() {
     `📍 *Dirección:* Avenida Principal de Las Clavellinas, *al lado de la cancha techada*, Municipio Plaza.\n\n` +
     `🗺️ *Abrir ubicación exacta en Google Maps:*\n` +
     `https://www.google.com/maps?q=10.460466,-66.618428\n\n` +
-    `🤝 Te espera un ambiente súper sano, sin egos y con coaches cuidando cada repetición.\n` +
-    `✨ *Ven a vivir tu 1ª Clase de Prueba GRATIS.*`
+    `📸 *Mira nuestros entrenamientos en Instagram:*\n` +
+    `https://www.instagram.com/energy.box1/\n\n` +
+    `🤝 Ambiente sano, sin egos y con coaches cuidando cada repetición. *¡Tu 1ª Clase de Prueba es GRATIS!*`
   );
 }
 

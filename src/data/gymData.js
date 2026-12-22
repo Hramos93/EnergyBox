@@ -16,6 +16,8 @@ export const BOX_INFO = {
   phoneInternational: '+584167130325',
   assistantPhoneDisplay: '0414-9147288',
   assistantPhoneInternational: '+584149147288',
+  instagramHandle: '@energy.box1',
+  instagramUrl: 'https://www.instagram.com/energy.box1/',
   coordinates: {
     lat: 10.460466,
     lng: -66.618428

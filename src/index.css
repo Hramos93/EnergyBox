@@ -1530,6 +1530,34 @@ ul {
     color: var(--primary-color);
 }
 
+.community-instagram-callout {
+    margin-top: 2.5rem;
+    padding: 1.5rem;
+    background-color: rgba(17, 24, 39, 0.75);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    text-align: center;
+}
+
+.community-instagram-text {
+    color: var(--text-main);
+    margin-bottom: 1rem;
+    font-size: 1rem;
+}
+
+.btn-instagram-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-block-size: 44px;
+}
+
+.instagram-svg-icon {
+    flex-shrink: 0;
+    color: var(--primary-color);
+}
+
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
