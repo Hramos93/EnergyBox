@@ -1,51 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- 
   ======================================================================
-  GUÍA RÁPIDA: ¿CUÁNDO Y CÓMO ACTUALIZAR ESTE SITEMAP?
+  SITEMAP OFICIAL - ENERGY BOX C.A. (https://www.energyboxvzla.com)
   ======================================================================
-  
-  1. ¿CUÁNDO MODIFICAR ESTE ARCHIVO?
-     • NUEVA PÁGINA / SERVICIO: Agrega un bloque <url> completo con su ruta canónica.
-     • CONTENIDO ACTUALIZADO: Si cambias precios, textos clave o diseño en una página, 
-       actualiza la fecha en <lastmod> al día del cambio (formato: AAAA-MM-DD).
-     • PÁGINA ELIMINADA / REDIRIGIDA: Borra su bloque <url> de inmediato. Nunca dejes 
-       enlaces rotos (404) ni redirecciones (301) aquí.
-     • CAMBIO DE ESTRUCTURA / DOMINIO: Asegura que todas las URLs mantengan HTTPS y la 
-       versión oficial canónica (con o sin barra final).
-
-  2. REGLAS OBLIGATORIAS:
-     • Solo incluir URLs con código HTTP 200 OK e indexables (sin etiqueta 'noindex').
-     • No inventar fechas futuras en <lastmod>; Googlebot ignora fechas inconsistentes.
-     • Tras cada actualización mayor, notifica el re-rastreo en Google Search Console.
+  Reglas activas de SEO Técnico:
+  1. Todas las URLs usan el dominio primario canónico con HTTP 200 directo:
+     https://www.energyboxvzla.com (sin redirecciones 301/308).
+  2. Cero rutas fantasma (404) ni fragmentos (#horarios, #contacto), ya que
+     Google ignora anclas y penaliza URLs inexistentes en Search Console.
   ======================================================================
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 
-  <!-- 1. Home / Raíz (Página principal de mayor autoridad) -->
+  <!-- 1. Home / Landing Page Principal -->
   <url>
-    <loc>https://energyboxvzla.com/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <loc>https://www.energyboxvzla.com/</loc>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
 
-  <!-- 2. Página de Planes / Servicios (Conversión transaccional) -->
-  <url>
-    <loc>https://energyboxvzla.com/planes</loc>
-    <lastmod>2026-08-29</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-
-  <!-- 3. Página de Contacto / Ubicación -->
-  <url>
-    <loc>https://energyboxvzla.com/contacto</loc>
-    <lastmod>2026-08-29</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-
-  <!-- 4. Política de Privacidad Oficial -->
+  <!-- 2. Política de Privacidad Oficial -->
   <url>
     <loc>https://www.energyboxvzla.com/privacidad</loc>
     <lastmod>2026-12-12</lastmod>
@@ -53,7 +28,7 @@
     <priority>0.5</priority>
   </url>
 
-  <!-- 5. Condiciones del Servicio Oficiales -->
+  <!-- 3. Condiciones del Servicio Oficiales -->
   <url>
     <loc>https://www.energyboxvzla.com/condiciones</loc>
     <lastmod>2026-12-12</lastmod>

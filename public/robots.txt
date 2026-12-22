@@ -9,5 +9,5 @@ Disallow: /*?*order=
 User-agent: CCBot
 Disallow: /
 
-# Ubicación del Sitemap
-Sitemap: https://energyboxvzla.com/sitemap.xml
+# Ubicación oficial del Sitemap (dominio canónico HTTP 200 directo)
+Sitemap: https://www.energyboxvzla.com/sitemap.xml
