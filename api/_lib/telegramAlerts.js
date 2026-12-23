@@ -1,20 +1,24 @@
 /**
  * =========================================================================
- * ENERGY BOX C.A. - ALERTAS PUSH INSTANTÁNEAS A COACHES EN TELEGRAM
+ * ENERGY BOX C.A. - ALERTAS PUSH Y REENVÍO DE COMPROBANTES A TELEGRAM
  * =========================================================================
- * Notifica al celular / grupo privado de Coaches cuando:
- * - Un prospecto genera su Pase de 1ª Clase Gratis (Turno Mañana o Noche).
- * - Solicita Clase Gratis o viene de un botón de Inscripción de Planes.
- * - Escribe cualquier consulta abierta o mensaje libre para un coach humano
- *   (incluso cuando el bot está en silencio coach_silent para no interrumpir).
+ * - Envía tarjetas de prospectos de alta intención con botón 1-clic a WhatsApp.
+ * - Reenvía la FOTO o PDF real del comprobante de pago junto con la ficha
+ *   cruzada del atleta (Nombre, Cédula, Teléfono, Plan y ID de pago en Supabase).
  */
 
-const TELEGRAM_TIMEOUT_MS = 3500;
+import { PLAN_CATALOG } from './botFlows.js';
+
+const TELEGRAM_TIMEOUT_MS = 4500;
 
 const HIGH_INTENT_SET = new Set([
   'turno_manana',
   'turno_noche',
   'clase_gratis',
+  'plan_semanal_7',
+  'plan_basico_25',
+  'plan_plus_30',
+  'comprobante_pago',
   'free_text'
 ]);
 
@@ -32,9 +36,6 @@ export function escapeTelegramHtml(text) {
 
 /**
  * Decide si el evento amerita notificar el celular de los coaches para evitar ruido.
- * Por defecto ('high_intent') alerta en Clase Gratis, elección de Turno, intención
- * explícita de inscripción o cualquier pregunta abierta escrita por el cliente.
- * Si TELEGRAM_ALERT_LEVEL='all', alerta en cualquier interacción.
  */
 export function shouldSendCoachAlert({
   intent,
@@ -51,6 +52,11 @@ export function shouldSendCoachAlert({
 }
 
 function getIntentLabel(intent, isEnrollmentCta) {
+  if (PLAN_CATALOG[intent]) {
+    const p = PLAN_CATALOG[intent];
+    return `💳 Selección para Inscripción/Pago: ${p.label} (Ref $${p.usdRef})`;
+  }
+
   switch (intent) {
     case 'turno_manana':
       return '🎟️ PASE CLASE GRATIS — Turno Mañana (6:30/7:30 AM)';
@@ -58,14 +64,17 @@ function getIntentLabel(intent, isEnrollmentCta) {
       return '🎟️ PASE CLASE GRATIS — Turno Tarde/Noche (6:30/7:30 PM)';
     case 'clase_gratis':
       return '🔥 Solicitud de 1ª Clase Gratis';
+    case 'inscripcion_pagos':
+      return '💳 Abrió menú de Inscripción y Pagos';
+    case 'comprobante_pago':
+      return '🧾 Envió Comprobante de Pago';
     case 'planes':
       return isEnrollmentCta
         ? '💳 Interés de Inscripción en Plan (Web)'
         : '💰 Consulta de Planes y Tarifas BCV';
     case 'horarios':
-      return '📅 Consulta de Horarios';
     case 'ubicacion':
-      return '📍 Consulta de Ubicación';
+      return '📍 Consulta de Horario y Ubicación';
     case 'free_text':
       return '💬 Consulta Abierta para Coach';
     default:
@@ -86,12 +95,13 @@ function formatVenezuelaTimestamp(now = new Date()) {
 }
 
 /**
- * Envía tarjeta push a Telegram con botón táctil 1-clic para abrir el WhatsApp del prospecto.
+ * Envía tarjeta push de texto a Telegram con botón táctil 1-clic para abrir WhatsApp.
  */
 export async function sendCoachTelegramAlert({
   telefono,
   fullName = '',
   firstName = '',
+  athleteCedula = '',
   intent = 'free_text',
   messagePreview = '',
   isEnrollmentCta = false,
@@ -121,10 +131,17 @@ export async function sendCoachTelegramAlert({
   const htmlLines = [
     `<b>🔔 ALERTA ENERGY BOX — WHATSAPP</b>`,
     ``,
-    `👤 <b>Prospecto:</b> ${escapeTelegramHtml(displayName)}`,
+    `👤 <b>Prospecto:</b> ${escapeTelegramHtml(displayName)}`
+  ];
+
+  if (athleteCedula) {
+    htmlLines.push(`🪪 <b>Cédula:</b> ${escapeTelegramHtml(athleteCedula)}`);
+  }
+
+  htmlLines.push(
     `📱 <b>Teléfono:</b> +${escapeTelegramHtml(cleanPhone)}`,
     `🎯 <b>Acción:</b> ${escapeTelegramHtml(actionLabel)}`
-  ];
+  );
 
   if (messagePreview) {
     htmlLines.push(`💬 <b>Mensaje:</b> "${escapeTelegramHtml(messagePreview)}"`);
@@ -167,6 +184,147 @@ export async function sendCoachTelegramAlert({
     }
 
     return { alerted: true };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'TELEGRAM_TIMEOUT' : 'TELEGRAM_NETWORK_ERROR';
+    return { alerted: false, error: code };
+  }
+}
+
+/**
+ * Envía la FOTO o PDF real del comprobante de pago a Telegram con toda la ficha
+ * cruzada del atleta (Nombre, Cédula, Teléfono, Plan, Estado en Supabase).
+ * Si el archivo no pudo descargarse o Telegram rechaza el binario, hace fallback
+ * automático a mensaje de texto para nunca perder una notificación de pago.
+ */
+export async function sendCoachTelegramPaymentAlert({
+  telefono,
+  athleteName = '',
+  athleteCedula = '',
+  firstName = '',
+  planCode = 'por_confirmar',
+  captionText = '',
+  mediaBuffer = null,
+  mimeType = 'image/jpeg',
+  ext = 'jpg',
+  paymentId = null,
+  storageSaved = false,
+  downloadError = '',
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  chatId = process.env.TELEGRAM_CHAT_ID,
+  fetchImpl = globalThis.fetch,
+  now = new Date()
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  const cleanChatId = typeof chatId === 'string' ? chatId.trim() : '';
+
+  if (!cleanToken || !cleanChatId) {
+    return { alerted: false, reason: 'MISSING_TELEGRAM_CREDENTIALS' };
+  }
+
+  const cleanPhone = String(telefono || '').replace(/\D/g, '');
+  const displayName = athleteName || firstName || 'Atleta WhatsApp';
+  const shortName = firstName || displayName.split(/\s+/)[0] || 'Atleta';
+  const cedulaDisplay = athleteCedula || 'Pendiente por registrar';
+  const planObj = PLAN_CATALOG[planCode];
+  const planDisplay = planObj
+    ? `${planObj.label} — Ref $${planObj.usdRef} (BCV)`
+    : 'Por confirmar (envió capture directo)';
+  const vetTime = formatVenezuelaTimestamp(now);
+
+  let dbStatus = 'Pendiente de migración SQL';
+  if (paymentId !== null && paymentId !== undefined) {
+    dbStatus = `Pago #${paymentId}${storageSaved ? ' + Bóveda OK' : ''}`;
+  } else if (storageSaved) {
+    dbStatus = 'Capture guardado en Bóveda';
+  }
+
+  const captionLines = [
+    `<b>🧾 COMPROBANTE DE PAGO — ENERGY BOX</b>`,
+    ``,
+    `👤 <b>Atleta:</b> ${escapeTelegramHtml(displayName)}`,
+    `🪪 <b>Cédula:</b> ${escapeTelegramHtml(cedulaDisplay)}`,
+    `📱 <b>Teléfono:</b> +${escapeTelegramHtml(cleanPhone)}`,
+    `💳 <b>Plan:</b> ${escapeTelegramHtml(planDisplay)}`,
+    `🗄️ <b>Registro:</b> ${escapeTelegramHtml(dbStatus)}`
+  ];
+
+  if (captionText) {
+    captionLines.push(`💬 <b>Nota:</b> "${escapeTelegramHtml(captionText)}"`);
+  }
+  if (downloadError) {
+    captionLines.push(`⚠️ <b>Adjunto:</b> ${escapeTelegramHtml(downloadError)}`);
+  }
+  captionLines.push(`🕒 <b>Hora (VET):</b> ${escapeTelegramHtml(vetTime)}`);
+
+  const confirmGreeting = firstName
+    ? `Hola ${firstName}! Confirmamos tu pago en Energy Box 💪 ¡Tu plan ya quedó activo, nos vemos para entrenar!`
+    : `Hola! Confirmamos tu pago en Energy Box 💪 ¡Tu plan ya quedó activo, nos vemos para entrenar!`;
+
+  const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(confirmGreeting)}`;
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        {
+          text: `✅ Confirmar pago a ${shortName}`,
+          url: waUrl
+        }
+      ]
+    ]
+  };
+
+  const formattedCaption = captionLines.join('\n').slice(0, 1020);
+
+  // 1. Si tenemos el binario de la imagen o PDF, enviarlo nativamente a Telegram
+  if (Buffer.isBuffer(mediaBuffer) && mediaBuffer.byteLength > 0) {
+    const isPdf = mimeType === 'application/pdf' || ext === 'pdf';
+    const endpoint = isPdf ? 'sendDocument' : 'sendPhoto';
+    const fieldName = isPdf ? 'document' : 'photo';
+    const filename = `comprobante_${cleanPhone}.${ext || (isPdf ? 'pdf' : 'jpg')}`;
+
+    try {
+      const form = new FormData();
+      form.append('chat_id', cleanChatId);
+      form.append('caption', formattedCaption);
+      form.append('parse_mode', 'HTML');
+      form.append('reply_markup', JSON.stringify(replyMarkup));
+      form.append(fieldName, new Blob([mediaBuffer], { type: mimeType }), filename);
+
+      const mediaRes = await fetchImpl(
+        `https://api.telegram.org/bot${cleanToken}/${endpoint}`,
+        {
+          method: 'POST',
+          body: form,
+          signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+        }
+      );
+
+      if (mediaRes.ok) {
+        return { alerted: true, mode: endpoint };
+      }
+    } catch {
+      // Continuar a fallback de texto para no perder la alerta del pago
+    }
+  }
+
+  // 2. Fallback seguro por texto si no hay binario o falló el envío multipart
+  try {
+    const textRes = await fetchImpl(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: cleanChatId,
+        text: formattedCaption,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        reply_markup: replyMarkup
+      }),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+    });
+
+    if (!textRes.ok) {
+      return { alerted: false, error: `TELEGRAM_HTTP_${textRes.status}` };
+    }
+    return { alerted: true, mode: 'sendMessage_fallback' };
   } catch (err) {
     const code = err?.name === 'TimeoutError' ? 'TELEGRAM_TIMEOUT' : 'TELEGRAM_NETWORK_ERROR';
     return { alerted: false, error: code };

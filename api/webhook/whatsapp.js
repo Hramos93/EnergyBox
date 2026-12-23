@@ -1,13 +1,29 @@
 import crypto from 'node:crypto';
 import {
+  PLAN_CATALOG,
+  buildAthleteRegisteredAwaitProofMessage,
+  buildPaymentProofReceivedMessage,
+  createPlainTextPayload,
   extractIncomingCustomerMessages,
+  inferPlanFromText,
+  isPlanSelectionIntent,
+  parseAthleteIdentity,
   resolveBotReply
 } from '../_lib/botFlows.js';
 import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
+import { downloadWhatsAppMedia } from '../_lib/whatsappMedia.js';
 import { syncLeadWithSupabase } from '../_lib/supabaseLeads.js';
-import { sendCoachTelegramAlert } from '../_lib/telegramAlerts.js';
+import {
+  registerPaymentInSupabase,
+  uploadPaymentProofToStorage,
+  upsertAthleteInSupabase
+} from '../_lib/supabasePayments.js';
+import {
+  sendCoachTelegramAlert,
+  sendCoachTelegramPaymentAlert
+} from '../_lib/telegramAlerts.js';
 
-const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS
+const MAX_BODY_BYTES = 256 * 1024; // 256 KB límite anti-DoS para el JSON del webhook
 const MAX_DEDUP_CACHE_SIZE = 250;
 const MAX_SESSION_CACHE_SIZE = 500;
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutos de memoria conversacional en instancia caliente
@@ -36,13 +52,26 @@ function getRecentSession(phoneDigits, now = Date.now()) {
   return entry;
 }
 
-function saveRecentSession(phoneDigits, state, now = Date.now()) {
+function saveRecentSession(phoneDigits, patch = {}, now = Date.now()) {
   const key = hashPhoneKey(phoneDigits);
+  const prev = recentSessions.get(key) || {};
   if (!recentSessions.has(key) && recentSessions.size >= MAX_SESSION_CACHE_SIZE) {
     const oldestKey = recentSessions.keys().next().value;
     recentSessions.delete(oldestKey);
   }
-  recentSessions.set(key, { state, updatedAt: now });
+  const nextEntry = {
+    state: patch.state !== undefined ? patch.state : prev.state || 'menu_active',
+    selectedPlan:
+      patch.selectedPlan !== undefined ? patch.selectedPlan : prev.selectedPlan || '',
+    athlete: patch.athlete !== undefined ? patch.athlete : prev.athlete || null,
+    pendingProofWithoutPlan:
+      patch.pendingProofWithoutPlan !== undefined
+        ? patch.pendingProofWithoutPlan
+        : Boolean(prev.pendingProofWithoutPlan),
+    updatedAt: now
+  };
+  recentSessions.set(key, nextEntry);
+  return nextEntry;
 }
 
 function registerMessageIdOnce(messageId) {
@@ -93,9 +122,6 @@ function getQueryParam(req, key) {
   return null;
 }
 
-/**
- * Aplica cabeceras base de seguridad OWASP a todas las respuestas del webhook.
- */
 function applySecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
@@ -120,10 +146,6 @@ function sendJson(res, statusCode, payload) {
   return res.end(JSON.stringify(payload));
 }
 
-/**
- * Lee el cuerpo crudo (rawBody) respetando límite máximo de memoria para preservar
- * los bytes exactos en caso de verificación HMAC-SHA256.
- */
 async function readRawBody(req) {
   if (Buffer.isBuffer(req.rawBody)) {
     if (req.rawBody.length > MAX_BODY_BYTES) {
@@ -207,14 +229,6 @@ function summarizeWebhookPayload(payload, signatureVerified) {
 
 /**
  * Vercel Serverless Function: /api/webhook/whatsapp
- *
- * Seguridad activa:
- * - GET: Comparación constante de WHATSAPP_VERIFY_TOKEN + salida text/plain; nosniff.
- * - POST: Validación criptográfica HMAC-SHA256 OBLIGATORIA (fail-closed) de X-Hub-Signature-256
- *   usando WHATSAPP_APP_SECRET sobre el rawBody exacto (máx 256 KB).
- * - Privacidad: 0 PII en Vercel Runtime Logs.
- *
- * TODO(nivel-2b): Persistir leads y estado conversacional 24h en Supabase con RLS.
  */
 export default async function handler(req, res) {
   applySecurityHeaders(res);
@@ -237,7 +251,6 @@ export default async function handler(req, res) {
       challenge !== null &&
       timingSafeCompare(token, expectedToken.trim())
     ) {
-      // text/plain estricto evita Reflected XSS a través de hub.challenge
       return sendText(res, 200, String(challenge));
     }
 
@@ -263,7 +276,6 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { ok: false, error: 'Bad Request' });
     }
 
-    // Validación criptográfica HMAC-SHA256 OBLIGATORIA (Fail-Closed)
     const signatureHeader = req.headers?.['x-hub-signature-256'];
     const expectedSignature =
       'sha256=' +
@@ -296,6 +308,7 @@ export default async function handler(req, res) {
     let repliesFailed = 0;
     let leadsSynced = 0;
     let leadsSyncFailed = 0;
+    let paymentsRecorded = 0;
     let coachAlertsSent = 0;
     let coachAlertsFailed = 0;
     const replyKinds = [];
@@ -320,7 +333,10 @@ export default async function handler(req, res) {
           continue;
         }
 
-        let currentSession = getRecentSession(msg.from);
+        const cachedSession = getRecentSession(msg.from);
+        let currentSession = cachedSession;
+        let knownAthlete = cachedSession?.athlete || null;
+        let activePlan = cachedSession?.selectedPlan || '';
 
         if (hasSupabaseCredentials) {
           const dbSync = await syncLeadWithSupabase({
@@ -337,28 +353,372 @@ export default async function handler(req, res) {
               continue;
             }
             leadsSynced += 1;
-            currentSession = dbSync.previousState ? { state: dbSync.previousState } : null;
+            if (dbSync.athlete) {
+              knownAthlete = dbSync.athlete;
+            }
+            if (dbSync.selectedPlan) {
+              activePlan = dbSync.selectedPlan;
+            }
+            currentSession = dbSync.previousState
+              ? {
+                  state: dbSync.previousState,
+                  selectedPlan: activePlan,
+                  athlete: knownAthlete,
+                  pendingProofWithoutPlan: Boolean(cachedSession?.pendingProofWithoutPlan)
+                }
+              : cachedSession
+                ? { ...cachedSession, selectedPlan: activePlan, athlete: knownAthlete }
+                : null;
           } else if (dbSync.error) {
             leadsSyncFailed += 1;
             console.error('[WhatsApp Webhook] Error en Supabase sync:', dbSync.error);
           }
         }
 
+        if (isPlanSelectionIntent(msg.intent)) {
+          activePlan = msg.intent;
+        }
+
+        // -------------------------------------------------------------------
+        // CASO ESPECIAL 1: Recepción de FOTO o PDF de Comprobante de Pago
+        // -------------------------------------------------------------------
+        if (msg.intent === 'comprobante_pago') {
+          let effectiveAthlete = knownAthlete;
+          if (!effectiveAthlete) {
+            const captionIdentity = parseAthleteIdentity(msg.textBody, msg.fullName);
+            if (captionIdentity) {
+              effectiveAthlete = captionIdentity;
+              if (hasSupabaseCredentials) {
+                const upRes = await upsertAthleteInSupabase({
+                  telefono: msg.from,
+                  nombreCompleto: captionIdentity.nombreCompleto,
+                  cedula: captionIdentity.cedula,
+                  plan: activePlan
+                });
+                if (upRes.saved && upRes.athlete) {
+                  effectiveAthlete = upRes.athlete;
+                }
+              }
+            }
+          }
+
+          const effectivePlan =
+            activePlan || inferPlanFromText(msg.textBody) || 'por_confirmar';
+          const planMeta = PLAN_CATALOG[effectivePlan];
+
+          let mediaRes = { downloaded: false, error: 'SKIPPED_NO_GRAPH_CREDENTIALS' };
+          if (hasGraphCredentials && msg.mediaId) {
+            mediaRes = await downloadWhatsAppMedia({
+              mediaId: msg.mediaId,
+              fallbackMimeType: msg.mimeType
+            });
+          }
+
+          // Si el archivo supera 5 MB o tiene formato inválido, avisar con claridad
+          if (
+            mediaRes.error === 'MEDIA_TOO_LARGE' ||
+            mediaRes.error === 'UNSUPPORTED_MEDIA_MIME'
+          ) {
+            const friendlyError =
+              mediaRes.error === 'MEDIA_TOO_LARGE'
+                ? '⚠️ El archivo enviado supera el límite de *5 MB*. Por favor envía una captura de pantalla normal en imagen (JPG o PNG) para registrar tu pago.'
+                : '⚠️ Formato no compatible. Por favor envía tu comprobante como *imagen (foto/captura)* o documento *PDF*.';
+
+            const errTasks = [];
+            if (hasGraphCredentials) {
+              const errReplyPlan = {
+                replyKind: 'comprobante_formato_invalido',
+                interactive: null,
+                textFallback: createPlainTextPayload(msg.from, friendlyError, false),
+                nextSessionState: 'awaiting_payment_proof'
+              };
+              errTasks.push(
+                sendResolvedBotReply({ replyPlan: errReplyPlan }).then((r) => {
+                  if (r.sent) {
+                    repliesSent += 1;
+                    replyKinds.push(errReplyPlan.replyKind);
+                  }
+                })
+              );
+            }
+            if (hasTelegramCredentials) {
+              errTasks.push(
+                sendCoachTelegramPaymentAlert({
+                  telefono: msg.from,
+                  athleteName: effectiveAthlete?.nombreCompleto || msg.fullName,
+                  athleteCedula: effectiveAthlete?.cedula || '',
+                  firstName: msg.firstName,
+                  planCode: effectivePlan,
+                  captionText: msg.messagePreview,
+                  downloadError: mediaRes.error
+                }).then((a) => {
+                  if (a.alerted) coachAlertsSent += 1;
+                })
+              );
+            }
+            await Promise.allSettled(errTasks);
+            continue;
+          }
+
+          let storagePath = '';
+          let storageSaved = false;
+          let paymentId = null;
+
+          if (hasSupabaseCredentials && mediaRes.downloaded) {
+            const storageRes = await uploadPaymentProofToStorage({
+              telefono: msg.from,
+              buffer: mediaRes.buffer,
+              mimeType: mediaRes.mimeType,
+              ext: mediaRes.ext
+            });
+            if (storageRes.uploaded) {
+              storagePath = storageRes.storagePath;
+              storageSaved = true;
+            }
+          }
+
+          if (hasSupabaseCredentials) {
+            const payRes = await registerPaymentInSupabase({
+              telefono: msg.from,
+              nombreCompleto: effectiveAthlete?.nombreCompleto || msg.fullName,
+              cedula: effectiveAthlete?.cedula || '',
+              plan: effectivePlan,
+              montoRefUsd: planMeta ? planMeta.usdRef : 0,
+              comprobantePath: storagePath,
+              comprobanteMime: mediaRes.downloaded ? mediaRes.mimeType : msg.mimeType,
+              notaCliente: msg.textBody ? msg.messagePreview : '',
+              whatsappMediaId: msg.mediaId,
+              whatsappMessageId: msg.messageId
+            });
+            if (payRes.saved) {
+              paymentsRecorded += 1;
+              paymentId = payRes.paymentId;
+            }
+          }
+
+          const proofReplyPlan = hasGraphCredentials
+            ? buildPaymentProofReceivedMessage(msg.from, {
+                firstName: msg.firstName,
+                athlete: effectiveAthlete,
+                planCode: effectivePlan
+              })
+            : null;
+
+          saveRecentSession(msg.from, {
+            state: proofReplyPlan ? proofReplyPlan.nextSessionState : 'coach_silent',
+            selectedPlan: effectivePlan === 'por_confirmar' ? '' : effectivePlan,
+            athlete: effectiveAthlete,
+            pendingProofWithoutPlan: effectivePlan === 'por_confirmar'
+          });
+
+          const proofTasks = [];
+          if (hasGraphCredentials && proofReplyPlan) {
+            proofTasks.push(
+              sendResolvedBotReply({ replyPlan: proofReplyPlan })
+                .then((r) => {
+                  if (r.sent) {
+                    repliesSent += 1;
+                    replyKinds.push(proofReplyPlan.replyKind);
+                  }
+                })
+                .catch(() => {
+                  repliesFailed += 1;
+                })
+            );
+          }
+
+          if (hasTelegramCredentials) {
+            proofTasks.push(
+              sendCoachTelegramPaymentAlert({
+                telefono: msg.from,
+                athleteName: effectiveAthlete?.nombreCompleto || msg.fullName,
+                athleteCedula: effectiveAthlete?.cedula || '',
+                firstName: msg.firstName,
+                planCode: effectivePlan,
+                captionText: msg.textBody ? msg.messagePreview : '',
+                mediaBuffer: mediaRes.downloaded ? mediaRes.buffer : null,
+                mimeType: mediaRes.downloaded ? mediaRes.mimeType : msg.mimeType,
+                ext: mediaRes.downloaded ? mediaRes.ext : 'jpg',
+                paymentId,
+                storageSaved,
+                downloadError: mediaRes.downloaded ? '' : mediaRes.error || ''
+              }).then((a) => {
+                if (a.alerted) coachAlertsSent += 1;
+                else if (a.error) coachAlertsFailed += 1;
+              })
+            );
+          }
+
+          if (proofTasks.length > 0) {
+            await Promise.allSettled(proofTasks);
+          }
+          continue;
+        }
+
+        // -------------------------------------------------------------------
+        // CASO ESPECIAL 2: El atleta envió primero la foto sin plan y ahora
+        // toca el botón del plan para terminar de asociarlo sin reenviar foto
+        // -------------------------------------------------------------------
+        if (
+          isPlanSelectionIntent(msg.intent) &&
+          currentSession?.pendingProofWithoutPlan &&
+          knownAthlete?.cedula
+        ) {
+          const plan = PLAN_CATALOG[msg.intent];
+          const confirmPlanReply = {
+            replyKind: 'comprobante_plan_vinculado',
+            interactive: null,
+            textFallback: createPlainTextPayload(
+              msg.from,
+              `✅ ¡Listo, *${knownAthlete.nombreCompleto}*! Asociamos tu comprobante recibido al *${plan.label} (Ref $${plan.usdRef})* para verificación administrativa. ¡Nos vemos en el box! 💪🔥`,
+              false
+            ),
+            nextSessionState: 'coach_silent'
+          };
+
+          saveRecentSession(msg.from, {
+            state: 'coach_silent',
+            selectedPlan: msg.intent,
+            athlete: knownAthlete,
+            pendingProofWithoutPlan: false
+          });
+
+          const linkTasks = [];
+          if (hasGraphCredentials) {
+            linkTasks.push(
+              sendResolvedBotReply({ replyPlan: confirmPlanReply }).then((r) => {
+                if (r.sent) {
+                  repliesSent += 1;
+                  replyKinds.push(confirmPlanReply.replyKind);
+                }
+              })
+            );
+          }
+          if (hasTelegramCredentials) {
+            linkTasks.push(
+              sendCoachTelegramAlert({
+                telefono: msg.from,
+                fullName: knownAthlete.nombreCompleto,
+                firstName: msg.firstName,
+                athleteCedula: knownAthlete.cedula,
+                intent: msg.intent,
+                messagePreview: 'Confirmó plan de comprobante enviado previamente'
+              }).then((a) => {
+                if (a.alerted) coachAlertsSent += 1;
+              })
+            );
+          }
+          await Promise.allSettled(linkTasks);
+          continue;
+        }
+
+        // -------------------------------------------------------------------
+        // CASO ESPECIAL 3: Atleta nuevo escribe su Nombre, Apellido y Cédula
+        // mientras está en estado awaiting_athlete_id
+        // -------------------------------------------------------------------
+        if (
+          msg.intent === 'free_text' &&
+          currentSession?.state === 'awaiting_athlete_id'
+        ) {
+          const parsedIdentity = parseAthleteIdentity(msg.textBody, msg.fullName);
+          if (parsedIdentity) {
+            let savedAthlete = parsedIdentity;
+            if (hasSupabaseCredentials) {
+              const upRes = await upsertAthleteInSupabase({
+                telefono: msg.from,
+                nombreCompleto: parsedIdentity.nombreCompleto,
+                cedula: parsedIdentity.cedula,
+                plan: activePlan
+              });
+              if (upRes.saved && upRes.athlete) {
+                savedAthlete = upRes.athlete;
+              }
+            }
+
+            const alreadySentPhoto = Boolean(currentSession?.pendingProofWithoutPlan);
+            const plan = PLAN_CATALOG[activePlan] || PLAN_CATALOG.plan_basico_25;
+            const idReplyPayload = alreadySentPhoto
+              ? createPlainTextPayload(
+                  msg.from,
+                  `✅ ¡Ficha vinculada, *${savedAthlete.nombreCompleto}* (${savedAthlete.cedula})! Tu comprobante del *${plan.label} (Ref $${plan.usdRef})* ya quedó completo en verificación administrativa. ¡Nos vemos en el box! 💪🔥`,
+                  false
+                )
+              : buildAthleteRegisteredAwaitProofMessage(msg.from, {
+                  nombreCompleto: savedAthlete.nombreCompleto,
+                  cedula: savedAthlete.cedula,
+                  planCode: activePlan || 'plan_basico_25'
+                });
+
+            const nextState = alreadySentPhoto ? 'coach_silent' : 'awaiting_payment_proof';
+            saveRecentSession(msg.from, {
+              state: nextState,
+              selectedPlan: activePlan || 'plan_basico_25',
+              athlete: savedAthlete,
+              pendingProofWithoutPlan: false
+            });
+
+            const idTasks = [];
+            if (hasGraphCredentials) {
+              const idReplyPlan = {
+                replyKind: 'athlete_identity_registered',
+                interactive: null,
+                textFallback: idReplyPayload,
+                nextSessionState: nextState
+              };
+              idTasks.push(
+                sendResolvedBotReply({ replyPlan: idReplyPlan })
+                  .then((r) => {
+                    if (r.sent) {
+                      repliesSent += 1;
+                      replyKinds.push(idReplyPlan.replyKind);
+                    }
+                  })
+                  .catch(() => {
+                    repliesFailed += 1;
+                  })
+              );
+            }
+
+            if (hasTelegramCredentials && alreadySentPhoto) {
+              idTasks.push(
+                sendCoachTelegramAlert({
+                  telefono: msg.from,
+                  fullName: savedAthlete.nombreCompleto,
+                  firstName: msg.firstName,
+                  athleteCedula: savedAthlete.cedula,
+                  intent: activePlan || 'plan_basico_25',
+                  messagePreview: `Vinculó ficha C.I. ${savedAthlete.cedula}`
+                }).then((a) => {
+                  if (a.alerted) coachAlertsSent += 1;
+                })
+              );
+            }
+
+            if (idTasks.length > 0) {
+              await Promise.allSettled(idTasks);
+            }
+            continue;
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // FLUJO ESTÁNDAR DE BOTONES Y CONSULTAS
+        // -------------------------------------------------------------------
         const replyPlan = hasGraphCredentials
           ? resolveBotReply({
               to: msg.from,
               firstName: msg.firstName,
               intent: msg.intent,
-              session: currentSession
+              session: currentSession,
+              athlete: knownAthlete
             })
           : null;
 
         if (hasGraphCredentials && !replyPlan) {
           repliesSuppressedForCoach += 1;
-          saveRecentSession(msg.from, 'coach_silent');
+          saveRecentSession(msg.from, { state: 'coach_silent' });
         }
 
-        // Ejecutar en paralelo respuesta al cliente en WhatsApp + alerta push al Coach en Telegram
         const tasks = [];
 
         if (hasGraphCredentials && replyPlan) {
@@ -368,7 +728,14 @@ export default async function handler(req, res) {
                 if (result.sent) {
                   repliesSent += 1;
                   replyKinds.push(replyPlan.replyKind);
-                  saveRecentSession(msg.from, replyPlan.nextSessionState);
+                  saveRecentSession(msg.from, {
+                    state: replyPlan.nextSessionState,
+                    selectedPlan:
+                      replyPlan.selectedPlan !== undefined
+                        ? replyPlan.selectedPlan
+                        : activePlan,
+                    athlete: knownAthlete
+                  });
                 }
               })
               .catch((err) => {
@@ -385,8 +752,9 @@ export default async function handler(req, res) {
           tasks.push(
             sendCoachTelegramAlert({
               telefono: msg.from,
-              fullName: msg.fullName,
+              fullName: knownAthlete?.nombreCompleto || msg.fullName,
               firstName: msg.firstName,
+              athleteCedula: knownAthlete?.cedula || '',
               intent: msg.intent,
               messagePreview: msg.messagePreview,
               isEnrollmentCta: msg.isEnrollmentCta
@@ -416,6 +784,7 @@ export default async function handler(req, res) {
         telegramAlertsActive: hasTelegramCredentials,
         leadsSynced,
         leadsSyncFailed,
+        paymentsRecorded,
         coachAlertsSent,
         coachAlertsFailed,
         repliesSent,
@@ -429,7 +798,6 @@ export default async function handler(req, res) {
     return sendJson(res, 200, { ok: true, status: 'EVENT_RECEIVED' });
   }
 
-  // 3. Cualquier otro verbo HTTP es rechazado explícitamente
   res.setHeader('Allow', 'GET, POST');
   return sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
 }

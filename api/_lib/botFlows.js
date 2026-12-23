@@ -1,17 +1,71 @@
 /**
  * =========================================================================
- * ENERGY BOX C.A. - FLUJOS CONVERSACIONALES DE WHATSAPP (EMBUDO COMPLETO)
+ * ENERGY BOX C.A. - FLUJOS CONVERSACIONALES DE WHATSAPP (EMBUDO INTEGRAL)
  * =========================================================================
- * - Nivel 1: Saludo personalizado + 3 Botones Interactivos (Horarios, Planes, Ubicación).
- * - Nivel 2A: Respuestas exactas con navegación cruzada.
- * - Embudo Micro-Compromiso: Selector táctil de Turno (Mañana / Tarde-Noche)
- *   + Pase de 1ª Clase Gratis con enlace 1-clic al Coach humano (0416-7130325).
+ * - Menú Principal: 1) Horario y ubicación | 2) Planes y precios | 3) Inscripción y pagos.
+ * - Rama Clase Gratis: Selector táctil de Turno (Mañana / Tarde-Noche) + Pase 1-clic.
+ * - Rama Inscripción y Pagos (100% en WhatsApp, 0 datos bancarios públicos):
+ *   Selección de Plan ($7 / $25 / $30) -> Reconocimiento de Atleta en Supabase
+ *   (pide Nombre, Apellido y Cédula solo la 1ª vez) -> Recepción de Foto/PDF del pago.
  */
 
 const PHONE_DIGITS_REGEX = /^\d{7,15}$/;
+const VE_PHONE_STRIP_REGEX = /(?:\+?58[-\s.]?)?0?4(?:12|14|16|24|26)[-\s.]?\d{3}[-\s.]?\d{4}\b/g;
+
 export const COACH_WHATSAPP_NUMBER = '584167130325';
 export const CHRISTMAS_BREAK_START_VET = '2026-12-19';
 export const CHRISTMAS_BREAK_END_VET = '2027-01-04';
+
+export const BUTTON_IDS = {
+  HORARIOS: 'EB_OPT_1_HORARIOS',
+  PLANES: 'EB_OPT_2_PLANES',
+  UBICACION: 'EB_OPT_3_UBICACION',
+  INSCRIPCION_PAGOS: 'EB_OPT_INSCRIPCION_PAGOS',
+  PLAN_SEMANAL_7: 'EB_PLAN_SEMANAL_7',
+  PLAN_BASICO_25: 'EB_PLAN_BASICO_25',
+  PLAN_PLUS_30: 'EB_PLAN_PLUS_30',
+  CLASE_GRATIS: 'EB_OPT_CLASE_GRATIS',
+  TURNO_MANANA: 'EB_TURNO_MANANA',
+  TURNO_NOCHE: 'EB_TURNO_NOCHE',
+  MENU_PRINCIPAL: 'EB_MENU_PRINCIPAL'
+};
+
+export const PLAN_CATALOG = {
+  plan_semanal_7: {
+    code: 'plan_semanal_7',
+    label: 'Plan Básico-Semanal (3 clases)',
+    shortTitle: 'Plan Semanal ($7)',
+    usdRef: 7
+  },
+  plan_basico_25: {
+    code: 'plan_basico_25',
+    label: 'Plan Básico-Mensual (12 clases)',
+    shortTitle: 'Plan Básico ($25)',
+    usdRef: 25
+  },
+  plan_plus_30: {
+    code: 'plan_plus_30',
+    label: 'Plan Plus-Mensual (16 clases)',
+    shortTitle: 'Plan Plus ($30)',
+    usdRef: 30
+  }
+};
+
+const MENU_BUTTONS_ALL = [
+  { id: BUTTON_IDS.HORARIOS, title: 'Horario y ubicación' },
+  { id: BUTTON_IDS.PLANES, title: 'Planes y precios' },
+  { id: BUTTON_IDS.INSCRIPCION_PAGOS, title: 'Inscripción y pagos' }
+];
+
+const PLAN_SELECTOR_BUTTONS = [
+  { id: BUTTON_IDS.PLAN_SEMANAL_7, title: PLAN_CATALOG.plan_semanal_7.shortTitle },
+  { id: BUTTON_IDS.PLAN_BASICO_25, title: PLAN_CATALOG.plan_basico_25.shortTitle },
+  { id: BUTTON_IDS.PLAN_PLUS_30, title: PLAN_CATALOG.plan_plus_30.shortTitle }
+];
+
+export function isPlanSelectionIntent(intent) {
+  return Boolean(intent && Object.prototype.hasOwnProperty.call(PLAN_CATALOG, intent));
+}
 
 /**
  * Obtiene la fecha actual en formato YYYY-MM-DD bajo el huso horario de Venezuela (America/Caracas).
@@ -32,8 +86,6 @@ export function getVenezuelaDateString(now = new Date()) {
 
 /**
  * Determina si está activa la Temporada Navideña (19 dic 2026 al 4 ene 2027 inclusive, hora VET).
- * El lunes 5 de enero de 2027 a las 00:00 VET retorna automáticamente `false`.
- * Permite override manual opcional vía variable de entorno SEASONAL_MODE ('normal' | 'christmas_2026').
  */
 export function isChristmasBreakActive(now = new Date()) {
   const envOverride = (process.env.SEASONAL_MODE || '').trim().toLowerCase();
@@ -43,22 +95,6 @@ export function isChristmasBreakActive(now = new Date()) {
   const vetDate = getVenezuelaDateString(now);
   return vetDate >= CHRISTMAS_BREAK_START_VET && vetDate <= CHRISTMAS_BREAK_END_VET;
 }
-
-export const BUTTON_IDS = {
-  HORARIOS: 'EB_OPT_1_HORARIOS',
-  PLANES: 'EB_OPT_2_PLANES',
-  UBICACION: 'EB_OPT_3_UBICACION',
-  CLASE_GRATIS: 'EB_OPT_CLASE_GRATIS',
-  TURNO_MANANA: 'EB_TURNO_MANANA',
-  TURNO_NOCHE: 'EB_TURNO_NOCHE',
-  MENU_PRINCIPAL: 'EB_MENU_PRINCIPAL'
-};
-
-const MENU_BUTTONS_ALL = [
-  { id: BUTTON_IDS.HORARIOS, title: '1. Horarios' },
-  { id: BUTTON_IDS.PLANES, title: '2. Planes y precios' },
-  { id: BUTTON_IDS.UBICACION, title: '3. Ubicación' }
-];
 
 /**
  * Limpia el nombre completo de perfil de WhatsApp (para registro en Supabase)
@@ -101,9 +137,6 @@ export function sanitizeCustomerMessageText(rawText) {
     .slice(0, 280);
 }
 
-/**
- * Normaliza texto libre (minúsculas y sin tildes) para clasificar intención.
- */
 function normalizeText(input) {
   if (typeof input !== 'string') return '';
   return input
@@ -114,22 +147,98 @@ function normalizeText(input) {
 }
 
 /**
- * Clasifica la intención de un mensaje entrante de WhatsApp:
- * - 'horarios'     (Botón 1, "1", "horarios")
- * - 'planes'       (Botón 2, "2", "planes", "precios", CTA web de plan)
- * - 'ubicacion'    (Botón 3, "3", "ubicacion", "direccion")
- * - 'clase_gratis' (Botón Quiero clase gratis, "4", CTA web de clase gratis)
- * - 'turno_manana' (Botón Turno Mañana o elección explícita de turno mañana)
- * - 'turno_noche'  (Botón Turno Tarde/Noche o elección explícita de turno noche)
- * - 'menu'         (Botón Ver menú inicial, "0", "menu", saludo inicial)
- * - 'free_text'    (Consulta abierta para coach humano)
+ * Extrae Nombre + Apellido + Cédula Venezolana de una línea escrita por el atleta
+ * (ej. "Carlos Pérez 20123456", "Mariana Gómez V-19.876.543", "E-82123456 Juan Silva").
+ * Ignora números telefónicos venezolanos (0412/0414/0416/0424/0426) para evitar falsos positivos.
+ */
+export function parseAthleteIdentity(rawText, fallbackFullName = '') {
+  if (typeof rawText !== 'string') return null;
+
+  const cleaned = sanitizeProfileFullName(rawText).replace(VE_PHONE_STRIP_REGEX, ' ');
+  if (!cleaned) return null;
+
+  const idMatch = cleaned.match(
+    /(?:^|[\s,;:(])(?:c\.?\s*i\.?\s*[:#-]?\s*|cedula\s*[:#-]?\s*|cédula\s*[:#-]?\s*)?([VEJPvejp])?\s*[-.]?\s*(\d{1,3}(?:[.\s]\d{3}){1,2}|\d{6,9})(?=$|[\s,;:)])/
+  );
+  if (!idMatch) return null;
+
+  const prefix = (idMatch[1] || 'V').toUpperCase();
+  const digits = String(idMatch[2] || '').replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 9) {
+    return null;
+  }
+
+  const normalizedCedula = `${prefix}-${digits}`;
+
+  const remainder = (
+    cleaned.slice(0, idMatch.index) +
+    ' ' +
+    cleaned.slice(idMatch.index + idMatch[0].length)
+  )
+    .replace(/\b(?:c\.?\s*i\.?|cedula|cédula|nro|numero|número)\b/gi, ' ')
+    .replace(/[,;:()/|]+/g, ' ')
+    .replace(/^[-.\s]+|[-.\s]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const letterMatches = remainder.match(/\p{L}/gu) || [];
+  let nombreCompleto = '';
+
+  if (letterMatches.length >= 3) {
+    nombreCompleto = remainder.slice(0, 80);
+  } else {
+    const safeFallback = sanitizeProfileFullName(fallbackFullName);
+    const fallbackLetters = safeFallback.match(/\p{L}/gu) || [];
+    if (fallbackLetters.length >= 3) {
+      nombreCompleto = safeFallback;
+    }
+  }
+
+  if (!nombreCompleto) {
+    return null;
+  }
+
+  return {
+    nombreCompleto,
+    cedula: normalizedCedula
+  };
+}
+
+/**
+ * Infiere el código de plan si el atleta lo menciona en el pie de foto del comprobante.
+ */
+export function inferPlanFromText(rawText) {
+  const norm = normalizeText(rawText);
+  if (!norm) return '';
+  if (/\b(?:semanal|3\s*clases|\$?\s*7\s*(?:usd|dlr|dolares|ref)?)\b/.test(norm)) {
+    return 'plan_semanal_7';
+  }
+  if (/\b(?:plus|16\s*clases|\$?\s*30\s*(?:usd|dlr|dolares|ref)?)\b/.test(norm)) {
+    return 'plan_plus_30';
+  }
+  if (/\b(?:basico|12\s*clases|\$?\s*25\s*(?:usd|dlr|dolares|ref)?)\b/.test(norm)) {
+    return 'plan_basico_25';
+  }
+  return '';
+}
+
+/**
+ * Clasifica la intención de un mensaje entrante de WhatsApp.
  */
 export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
+  if (type === 'image' || type === 'document') {
+    return 'comprobante_pago';
+  }
+
   // 1. Selección exacta por botón interactivo de WhatsApp
   if (buttonId) {
     if (buttonId === BUTTON_IDS.HORARIOS) return 'horarios';
     if (buttonId === BUTTON_IDS.PLANES) return 'planes';
     if (buttonId === BUTTON_IDS.UBICACION) return 'ubicacion';
+    if (buttonId === BUTTON_IDS.INSCRIPCION_PAGOS) return 'inscripcion_pagos';
+    if (buttonId === BUTTON_IDS.PLAN_SEMANAL_7) return 'plan_semanal_7';
+    if (buttonId === BUTTON_IDS.PLAN_BASICO_25) return 'plan_basico_25';
+    if (buttonId === BUTTON_IDS.PLAN_PLUS_30) return 'plan_plus_30';
     if (buttonId === BUTTON_IDS.CLASE_GRATIS) return 'clase_gratis';
     if (buttonId === BUTTON_IDS.TURNO_MANANA) return 'turno_manana';
     if (buttonId === BUTTON_IDS.TURNO_NOCHE) return 'turno_noche';
@@ -150,7 +259,7 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'menu';
   }
 
-  // 3. Selección corta de turno por texto ("turno manana", "turno noche", "6:30 am", "6:30 pm")
+  // 3. Selección corta de turno por texto
   if (
     /^(?:turno\s+manana|en\s+la\s+manana|por\s+la\s+manana|6:?30\s*am|7:?30\s*am)[.!]*$/.test(
       norm
@@ -166,7 +275,16 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'turno_noche';
   }
 
-  // 4. Mensajes pre-llenados desde energyboxvzla.com o consultas claras
+  // 4. Intención explícita de reportar pago / renovación / inscripción y pagos
+  if (
+    /\b(?:inscripcion\s+y\s+pagos?|reportar\s+(?:un\s+|mi\s+)?pago|ya\s+pague|registrar\s+pago|enviar\s+capture|enviar\s+comprobante|renovar\s+plan|renovacion)\b/.test(
+      norm
+    )
+  ) {
+    return 'inscripcion_pagos';
+  }
+
+  // 5. Mensajes pre-llenados desde energyboxvzla.com o consultas claras
   if (/\b(?:clase\s+de\s+prueba|clase\s+gratis|prueba\s+gratis)\b/.test(norm)) {
     return 'clase_gratis';
   }
@@ -178,7 +296,9 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'planes';
   }
   if (
-    /\b(?:horarios?|a\s+que\s+hora\s+abren|que\s+turnos\s+tienen)\b/.test(norm)
+    /\b(?:horario\s+y\s+ubicacion|horarios?|a\s+que\s+hora\s+abren|que\s+turnos\s+tienen)\b/.test(
+      norm
+    )
   ) {
     return 'horarios';
   }
@@ -190,7 +310,7 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'ubicacion';
   }
 
-  // 5. Saludos iniciales comunes
+  // 6. Saludos iniciales comunes
   if (
     /^(?:hola+|buenas|buenos\s+dias|buenas\s+tardes|buenas\s+noches|saludos|info|informacion)\b/.test(
       norm
@@ -204,9 +324,9 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
 }
 
 /**
- * Extrae únicamente mensajes reales enviados por clientes desde el payload de Meta.
- * Ignora explícitamente eventos 'statuses' (sent, delivered, read, failed) y ecos
- * del propio número comercial para prevenir bucles infinitos.
+ * Extrae únicamente mensajes reales enviados por clientes desde el payload de Meta
+ * (texto, botones interactivos, imágenes de comprobantes y documentos PDF).
+ * Ignora eventos 'statuses' y ecos del propio número comercial.
  */
 export function extractIncomingCustomerMessages(payload) {
   const results = [];
@@ -246,6 +366,11 @@ export function extractIncomingCustomerMessages(payload) {
 
         let buttonId = '';
         let textBody = '';
+        let hasMedia = false;
+        let mediaType = '';
+        let mediaId = '';
+        let mimeType = '';
+        let filename = '';
 
         if (type === 'interactive') {
           buttonId = msg?.interactive?.button_reply?.id || '';
@@ -255,10 +380,28 @@ export function extractIncomingCustomerMessages(payload) {
           textBody = msg?.button?.text || '';
         } else if (type === 'text') {
           textBody = typeof msg?.text?.body === 'string' ? msg.text.body : '';
+        } else if (type === 'image') {
+          hasMedia = true;
+          mediaType = 'image';
+          mediaId = typeof msg?.image?.id === 'string' ? msg.image.id.trim() : '';
+          mimeType = typeof msg?.image?.mime_type === 'string' ? msg.image.mime_type.trim() : 'image/jpeg';
+          textBody = typeof msg?.image?.caption === 'string' ? msg.image.caption : '';
+        } else if (type === 'document') {
+          hasMedia = true;
+          mediaType = 'document';
+          mediaId = typeof msg?.document?.id === 'string' ? msg.document.id.trim() : '';
+          mimeType =
+            typeof msg?.document?.mime_type === 'string'
+              ? msg.document.mime_type.trim()
+              : 'application/pdf';
+          filename = sanitizeProfileFullName(msg?.document?.filename || '');
+          textBody = typeof msg?.document?.caption === 'string' ? msg.document.caption : '';
         }
 
         const intent = classifyCustomerIntent({ type, buttonId, textBody });
-        const messagePreview = sanitizeCustomerMessageText(textBody);
+        const messagePreview = sanitizeCustomerMessageText(
+          textBody || (hasMedia ? `[Comprobante ${mediaType}]` : '')
+        );
         const isEnrollmentCta = /\binscribirme\b/i.test(textBody);
 
         results.push({
@@ -269,8 +412,14 @@ export function extractIncomingCustomerMessages(payload) {
           type,
           buttonId,
           intent,
+          textBody,
           messagePreview,
           isEnrollmentCta,
+          hasMedia,
+          mediaType,
+          mediaId,
+          mimeType,
+          filename,
           timestamp: typeof msg?.timestamp === 'string' ? msg.timestamp : ''
         });
       }
@@ -341,10 +490,10 @@ export function buildWelcomeBodyText(firstName = '', options = {}) {
       `¡Hola${greetingName}! 👋🎄 Bienvenido a *Energy Box* 🏋️‍♂️🔥\n` +
       `Tu box de CrossFit y Entrenamiento Funcional en *Las Clavellinas, Guarenas*.\n\n` +
       `✨ *Temporada Navideña:* Estamos en receso hasta el *4 de enero* y regresamos con todo el *Lunes 5 de enero*. Recuerda que tu *1ª Clase de Prueba es GRATIS* y ya puedes dejar apartado tu cupo de reapertura.\n\n` +
-      `¿Qué te gustaría conocer hoy? Toca un botón o escribe el número:\n` +
-      `*1.* Horarios de clases\n` +
-      `*2.* Planes y precios (Tasa BCV)\n` +
-      `*3.* Ubicación exacta`
+      `¿En qué podemos ayudarte hoy?\n` +
+      `📍 *Horario y ubicación* en Las Clavellinas\n` +
+      `💪 *Planes y precios* (Tasa BCV)\n` +
+      `💳 *Inscripción y pagos* (inscribirte o enviar tu capture)`
     );
   }
 
@@ -352,10 +501,10 @@ export function buildWelcomeBodyText(firstName = '', options = {}) {
     `¡Hola${greetingName}! 👋 Bienvenido a *Energy Box* 🏋️‍♂️🔥\n` +
     `Tu box de CrossFit y Entrenamiento Funcional en *Las Clavellinas, Guarenas*.\n\n` +
     `✨ Recuerda que tu *1ª Clase de Prueba es GRATIS* (100% guiada y adaptable a cualquier nivel).\n\n` +
-    `¿Qué te gustaría conocer hoy? Toca un botón o escribe el número:\n` +
-    `*1.* Horarios de clases\n` +
-    `*2.* Planes y precios (Tasa BCV)\n` +
-    `*3.* Ubicación exacta`
+    `¿En qué podemos ayudarte hoy?\n` +
+    `📍 *Horario y ubicación* en Las Clavellinas\n` +
+    `💪 *Planes y precios* (Tasa BCV)\n` +
+    `💳 *Inscripción y pagos* (inscribirte o enviar tu capture)`
   );
 }
 
@@ -366,7 +515,7 @@ export function buildWelcomeInteractiveMessage(to, firstName = '', options = {})
       ? '🎄 Energy Box Guarenas'
       : '⚡ Energy Box Guarenas',
     bodyText: buildWelcomeBodyText(firstName, options),
-    footerText: 'Toca una opción o responde 1, 2 o 3 👇',
+    footerText: 'Selecciona una opción abajo 👇',
     buttons: MENU_BUTTONS_ALL
   });
 }
@@ -376,49 +525,51 @@ export function buildWelcomeTextFallbackMessage(to, firstName = '', options = {}
 }
 
 /**
- * Opción 1: Horarios Oficiales de Energy Box Guarenas
+ * Pantalla Unificada: Horario y Ubicación Oficial en Las Clavellinas (Guarenas)
  */
-export function buildHorariosBodyText(options = {}) {
+export function buildHorarioUbicacionBodyText(options = {}) {
   const seasonalPrefix = isChristmasBreakActive(options.now)
     ? `🎄 *Aviso Navideño:* En pausa hasta el *4 de enero*. Retomamos todos nuestros turnos el *Lunes 5 de enero*.\n\n`
     : '';
 
   return (
     seasonalPrefix +
-    `Entrenamos de *Lunes a Viernes* en nuestra sede de Las Clavellinas:\n\n` +
-    `🌅 *Turno Mañana:*\n` +
-    `• 6:30 AM - 7:30 AM\n` +
-    `• 7:30 AM - 8:30 AM\n\n` +
-    `⏸️ *Mediodía:* Cerrado para recuperación\n\n` +
-    `🌙 *Turno Tarde / Noche:*\n` +
-    `• 6:30 PM - 7:30 PM\n` +
-    `• 7:30 PM - 8:30 PM\n\n` +
-    `⏱️ Todas las sesiones inician puntuales e incluyen calentamiento, técnica guiada por coaches y WOD adaptado a tu nivel.\n\n` +
-    `✨ *¡Tu 1ª Clase de Prueba es GRATIS!*`
+    `📅 *Horarios (Lunes a Viernes):*\n` +
+    `🌅 *Mañana:* 6:30 AM - 7:30 AM | 7:30 AM - 8:30 AM\n` +
+    `⏸️ *Mediodía:* Cerrado para recuperación\n` +
+    `🌙 *Tarde / Noche:* 6:30 PM - 7:30 PM | 7:30 PM - 8:30 PM\n\n` +
+    `📍 *Ubicación (Guarenas, Edo. Miranda):*\n` +
+    `Av. Principal de Las Clavellinas, *al lado de la cancha techada*, Municipio Plaza.\n` +
+    `🗺️ *Google Maps:* https://www.google.com/maps?q=10.460466,-66.618428\n` +
+    `📸 *Instagram:* https://www.instagram.com/energy.box1/\n\n` +
+    `✨ Clases guiadas y adaptadas a tu nivel. *¡Tu 1ª Clase de Prueba es GRATIS!*`
   );
 }
 
-export function buildHorariosInteractiveMessage(to, options = {}) {
+export function buildHorarioUbicacionInteractiveMessage(to, options = {}) {
   return createInteractiveButtonsPayload({
     to,
-    headerText: '📅 Horarios — Energy Box',
-    bodyText: buildHorariosBodyText(options),
-    footerText: '¿Qué más deseas consultar? 👇',
+    headerText: '📍 Horario y Ubicación',
+    bodyText: buildHorarioUbicacionBodyText(options),
+    footerText: 'Agenda 1ª clase gratis o inscríbete 👇',
     buttons: [
-      { id: BUTTON_IDS.PLANES, title: '2. Planes y precios' },
-      { id: BUTTON_IDS.UBICACION, title: '3. Ubicación' },
-      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' }
+      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' },
+      { id: BUTTON_IDS.PLANES, title: 'Planes y precios' },
+      { id: BUTTON_IDS.INSCRIPCION_PAGOS, title: 'Inscripción y pagos' }
     ]
   });
 }
 
+// Alias retrocompatibles para pruebas e integraciones existentes
+export const buildHorariosBodyText = buildHorarioUbicacionBodyText;
+export const buildHorariosInteractiveMessage = buildHorarioUbicacionInteractiveMessage;
+export const buildUbicacionBodyText = buildHorarioUbicacionBodyText;
+export const buildUbicacionInteractiveMessage = buildHorarioUbicacionInteractiveMessage;
+
 /**
- * Opción 2: Planes y Precios Oficiales (Tasa BCV) + Enlace a Administración/Coach
+ * Pantalla 2: Planes y Precios Oficiales (Tasa BCV)
  */
 export function buildPlanesBodyText() {
-  const enrollLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    'Hola Energy Box! Ya revisé los planes a tasa BCV y quiero formalizar mi inscripción 💪'
-  )}`;
   return (
     `Nuestras tarifas tienen cobro en Bolívares a la *Tasa Oficial BCV del día* (sin costo oculto de matrícula):\n\n` +
     `🔹 *Básico-Semanal — Ref $7 / sem*\n` +
@@ -427,8 +578,8 @@ export function buildPlanesBodyText() {
     `• 12 clases al mes (3 por semana) + seguimiento de tu progreso.\n\n` +
     `⚡ *Plus-Mensual — Ref $30 / mes*\n` +
     `• 16 clases al mes (4 por semana, mejor valor por clase).\n\n` +
-    `✨ *¿Quieres probar primero?* Toca *Quiero clase gratis* abajo.\n` +
-    `💳 *¿Ya decidiste inscribirte directo?* Coordina tu pago BCV con recepción aquí:\n${enrollLink}`
+    `💳 *¿Listo para inscribirte o registrar tu pago?* Toca *Inscripción y pagos*.\n` +
+    `✨ *¿Quieres probar primero?* Toca *Quiero clase gratis*.`
   );
 }
 
@@ -437,42 +588,156 @@ export function buildPlanesInteractiveMessage(to) {
     to,
     headerText: '💪 Planes y Tarifas (Tasa BCV)',
     bodyText: buildPlanesBodyText(),
-    footerText: 'Prueba 1 clase gratis o ve horarios 👇',
+    footerText: 'Inscríbete directo o prueba 1 clase 👇',
     buttons: [
+      { id: BUTTON_IDS.INSCRIPCION_PAGOS, title: 'Inscripción y pagos' },
       { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' },
-      { id: BUTTON_IDS.HORARIOS, title: '1. Horarios' },
-      { id: BUTTON_IDS.UBICACION, title: '3. Ubicación' }
+      { id: BUTTON_IDS.HORARIOS, title: 'Horario y ubicación' }
     ]
   });
 }
 
 /**
- * Opción 3: Ubicación Exacta en Las Clavellinas + Pin Google Maps
+ * Pantalla 3: Inscripción y Pagos -> Selección de los 3 Planes ($7 / $25 / $30)
  */
-export function buildUbicacionBodyText() {
+export function buildInscripcionPagosBodyText() {
   return (
-    `Estamos ubicados en *Guarenas, Estado Miranda*:\n\n` +
-    `📍 *Dirección:* Avenida Principal de Las Clavellinas, *al lado de la cancha techada*, Municipio Plaza.\n\n` +
-    `🗺️ *Abrir ubicación exacta en Google Maps:*\n` +
-    `https://www.google.com/maps?q=10.460466,-66.618428\n\n` +
-    `📸 *Mira nuestros entrenamientos en Instagram:*\n` +
-    `https://www.instagram.com/energy.box1/\n\n` +
-    `🤝 Ambiente sano, sin egos y con coaches cuidando cada repetición. *¡Tu 1ª Clase de Prueba es GRATIS!*`
+    `Selecciona el plan que deseas *inscribir o reportar como pagado* (cobro a *Tasa Oficial BCV del día*):\n\n` +
+    `🔹 *Plan Semanal* — Ref $7 (3 clases / sem)\n` +
+    `🔥 *Plan Básico-Mensual* — Ref $25 (12 clases / mes)\n` +
+    `⚡ *Plan Plus-Mensual* — Ref $30 (16 clases / mes)\n\n` +
+    `👇 *Toca tu plan abajo:*\n` +
+    `• Si ya realizaste el pago, podrás enviar la *foto de tu comprobante* aquí mismo.\n` +
+    `• Si eres nuevo, podrás solicitar los datos de pago a administración.`
   );
 }
 
-export function buildUbicacionInteractiveMessage(to) {
+export function buildInscripcionPagosInteractiveMessage(to) {
   return createInteractiveButtonsPayload({
     to,
-    headerText: '📍 Ubicación — Las Clavellinas',
-    bodyText: buildUbicacionBodyText(),
-    footerText: '¿Deseas agendar o ver horarios? 👇',
-    buttons: [
-      { id: BUTTON_IDS.CLASE_GRATIS, title: 'Quiero clase gratis' },
-      { id: BUTTON_IDS.HORARIOS, title: '1. Horarios' },
-      { id: BUTTON_IDS.PLANES, title: '2. Planes y precios' }
-    ]
+    headerText: '💳 Inscripción y Pagos',
+    bodyText: buildInscripcionPagosBodyText(),
+    footerText: 'Elige tu plan en 1 toque 👇',
+    buttons: PLAN_SELECTOR_BUTTONS
   });
+}
+
+/**
+ * Respuesta tras elegir uno de los 3 planes ($7 / $25 / $30):
+ * - Si el atleta YA está en public.atletas (tiene cédula): le pide directo la foto/PDF del capture.
+ * - Si NO está registrado aún: le da 1) pedir datos de pago a administración (0416-7130325) si es nuevo,
+ *   o 2) escribir una sola vez su Nombre, Apellido y Cédula si ya pagó y va a subir el capture.
+ * Nunca publica datos bancarios en el bot.
+ */
+export function buildPlanPaymentStepMessage(
+  to,
+  planCode,
+  { firstName = '', athlete = null } = {}
+) {
+  const plan = PLAN_CATALOG[planCode] || PLAN_CATALOG.plan_basico_25;
+  const adminRequestText = firstName
+    ? `Hola Energy Box! Soy ${firstName}, quiero inscribirme en el ${plan.label} (Ref $${plan.usdRef} BCV) y solicitar los datos de pago 💪`
+    : `Hola Energy Box! Quiero inscribirme en el ${plan.label} (Ref $${plan.usdRef} BCV) y solicitar los datos de pago 💪`;
+  const adminWaLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    adminRequestText
+  )}`;
+
+  if (athlete && athlete.cedula) {
+    const bodyKnown =
+      `✅ ¡Hola de nuevo, *${athlete.nombreCompleto}* (C.I. *${athlete.cedula}*)!\n\n` +
+      `Seleccionaste: *${plan.label} — Ref $${plan.usdRef} (Tasa BCV)*.\n\n` +
+      `📸 *Envía ahora aquí mismo la foto o PDF de tu comprobante de pago* para registrarlo automáticamente en tu ficha.\n\n` +
+      `💬 _(Si necesitas confirmar el monto en Bs de hoy o solicitar los datos a administración, toca aquí: ${adminWaLink})_`;
+    return createPlainTextPayload(to, bodyKnown, false);
+  }
+
+  const greeting = firstName ? `, ${firstName}` : '';
+  const bodyNew =
+    `💪 ¡Excelente elección${greeting}!\n` +
+    `Seleccionaste: *${plan.label} — Ref $${plan.usdRef} (Tasa Oficial BCV)*.\n\n` +
+    `1️⃣ *¿Ya realizaste el pago y vas a enviar tu capture?*\n` +
+    `Como es tu primer registro por aquí, escribe primero en un mensaje tu *Nombre, Apellido y Cédula* (ejemplo: *Carlos Pérez 20123456*) para vincular tu ficha una sola vez.\n\n` +
+    `2️⃣ *¿Eres nuevo y necesitas solicitar los datos de pago?*\n` +
+    `Pídelos directamente a nuestra administración en 1 toque aquí:\n` +
+    `👉 ${adminWaLink}`;
+
+  return createPlainTextPayload(to, bodyNew, false);
+}
+
+/**
+ * Confirmación cuando un atleta nuevo acaba de enviar su Nombre + Apellido + Cédula.
+ */
+export function buildAthleteRegisteredAwaitProofMessage(
+  to,
+  { nombreCompleto, cedula, planCode = 'plan_basico_25' }
+) {
+  const plan = PLAN_CATALOG[planCode] || PLAN_CATALOG.plan_basico_25;
+  const body =
+    `✅ ¡Ficha vinculada con éxito!\n` +
+    `👤 *Atleta:* ${nombreCompleto}\n` +
+    `🪪 *Cédula:* ${cedula}\n` +
+    `_(En tus próximos pagos el sistema te reconocerá automáticamente por tu número)._\n\n` +
+    `📸 *Último paso:* Envía ahora aquí mismo la *foto o PDF de tu comprobante* correspondiente al *${plan.label} (Ref $${plan.usdRef})*.`;
+
+  return createPlainTextPayload(to, body, false);
+}
+
+/**
+ * Confirmación tras recibir la foto o PDF del comprobante de pago.
+ * Si el cliente envió la foto directo sin haber elegido plan, muestra los 3 botones de plan.
+ */
+export function buildPaymentProofReceivedMessage(
+  to,
+  { firstName = '', athlete = null, planCode = 'por_confirmar' } = {}
+) {
+  if (!planCode || planCode === 'por_confirmar' || !PLAN_CATALOG[planCode]) {
+    const display = athlete?.nombreCompleto || firstName || '';
+    const nameGreeting = display ? `, ${display}` : '';
+    const idNote = athlete?.cedula
+      ? `🪪 *Ficha reconocida:* ${athlete.nombreCompleto} (${athlete.cedula})\n\n`
+      : '';
+    const bodyAskPlan =
+      `🧾 *¡Recibimos y resguardamos tu comprobante${nameGreeting}!* 🙌\n\n` +
+      idNote +
+      `Para dejarlo asociado correctamente en administración, *toca abajo a qué plan corresponde este pago*:`;
+
+    return {
+      replyKind: 'comprobante_ask_plan',
+      interactive: createInteractiveButtonsPayload({
+        to,
+        headerText: '🧾 Comprobante Recibido',
+        bodyText: bodyAskPlan,
+        footerText: 'Confirma el plan pagado en 1 toque 👇',
+        buttons: PLAN_SELECTOR_BUTTONS
+      }),
+      textFallback: createPlainTextPayload(
+        to,
+        `${bodyAskPlan}\n• Plan Semanal ($7)\n• Plan Básico ($25)\n• Plan Plus ($30)`,
+        false
+      ),
+      nextSessionState: 'menu_active'
+    };
+  }
+
+  const plan = PLAN_CATALOG[planCode];
+  const athleteLabel = athlete?.nombreCompleto || firstName || 'Atleta Energy Box';
+  const cedulaLine = athlete?.cedula ? `• *Cédula:* ${athlete.cedula}\n` : '';
+  const body =
+    `🧾 *¡Comprobante recibido, ${firstName || athleteLabel}!* 🙌\n\n` +
+    `Ya registramos tu soporte de pago en *Energy Box*:\n` +
+    `• *Atleta:* ${athleteLabel}\n` +
+    cedulaLine +
+    `• *Plan:* ${plan.label} (Ref $${plan.usdRef})\n` +
+    `• *Estado:* En verificación administrativa ✅\n\n` +
+    `Nuestro equipo validará la operación en banco. ¡Nos vemos en el box para entrenar con todo! 💪🔥\n\n` +
+    `_(Escribe *menú* cuando desees volver a las opciones principales)._`;
+
+  return {
+    replyKind: 'comprobante_registrado',
+    interactive: null,
+    textFallback: createPlainTextPayload(to, body, false),
+    nextSessionState: 'coach_silent'
+  };
 }
 
 /**
@@ -579,24 +844,32 @@ export function buildHumanHandoffAckMessage(to, firstName = '') {
     `¡Recibido${namePart}! 🙌 Ya guardamos tu contacto en *Energy Box*.\n\n` +
     `Un coach de *Energy Box* te atenderá de forma personalizada en 1 toque aquí:\n` +
     `👉 ${directCoachLink}\n\n` +
-    `_(O escribe *menú* en este chat si deseas volver a ver horarios, planes o ubicación)._`;
+    `_(O escribe *menú* en este chat si deseas volver a ver horarios, planes o pagos)._`;
   return createPlainTextPayload(to, body, false);
 }
 
 /**
- * Resuelve qué payload enviar según la intención detectada y el estado de sesión.
+ * Resuelve qué payload enviar según la intención detectada, el estado de sesión y la ficha del atleta.
  */
-export function resolveBotReply({ to, firstName = '', intent, session = null, now = new Date() }) {
+export function resolveBotReply({
+  to,
+  firstName = '',
+  intent,
+  session = null,
+  athlete = null,
+  now = new Date()
+}) {
   const opts = { now };
   switch (intent) {
     case 'horarios':
+    case 'ubicacion':
       return {
-        replyKind: 'horarios',
-        interactive: buildHorariosInteractiveMessage(to, opts),
+        replyKind: 'horario_ubicacion',
+        interactive: buildHorarioUbicacionInteractiveMessage(to, opts),
         textFallback: createPlainTextPayload(
           to,
-          `📅 *Horarios — Energy Box*\n\n${buildHorariosBodyText(opts)}`,
-          false
+          `📍 *Horario y Ubicación — Energy Box*\n\n${buildHorarioUbicacionBodyText(opts)}`,
+          true
         ),
         nextSessionState: 'menu_active'
       };
@@ -613,17 +886,30 @@ export function resolveBotReply({ to, firstName = '', intent, session = null, no
         nextSessionState: 'menu_active'
       };
 
-    case 'ubicacion':
+    case 'inscripcion_pagos':
       return {
-        replyKind: 'ubicacion',
-        interactive: buildUbicacionInteractiveMessage(to),
+        replyKind: 'inscripcion_pagos',
+        interactive: buildInscripcionPagosInteractiveMessage(to),
         textFallback: createPlainTextPayload(
           to,
-          `📍 *Ubicación — Las Clavellinas*\n\n${buildUbicacionBodyText()}`,
-          true
+          `💳 *Inscripción y Pagos*\n\n${buildInscripcionPagosBodyText()}`,
+          false
         ),
         nextSessionState: 'menu_active'
       };
+
+    case 'plan_semanal_7':
+    case 'plan_basico_25':
+    case 'plan_plus_30': {
+      const hasAthlete = Boolean(athlete && athlete.cedula);
+      return {
+        replyKind: hasAthlete ? `${intent}_await_proof` : `${intent}_await_id`,
+        interactive: null,
+        textFallback: buildPlanPaymentStepMessage(to, intent, { firstName, athlete }),
+        nextSessionState: hasAthlete ? 'awaiting_payment_proof' : 'awaiting_athlete_id',
+        selectedPlan: intent
+      };
+    }
 
     case 'clase_gratis':
       return {
@@ -653,7 +939,8 @@ export function resolveBotReply({ to, firstName = '', intent, session = null, no
         replyKind: 'welcome_menu',
         interactive: buildWelcomeInteractiveMessage(to, firstName, opts),
         textFallback: buildWelcomeTextFallbackMessage(to, firstName, opts),
-        nextSessionState: 'menu_active'
+        nextSessionState: 'menu_active',
+        selectedPlan: ''
       };
 
     case 'free_text':
@@ -669,6 +956,21 @@ export function resolveBotReply({ to, firstName = '', intent, session = null, no
 
       if (session.state === 'coach_silent') {
         return null;
+      }
+
+      if (session.state === 'awaiting_payment_proof') {
+        const plan = PLAN_CATALOG[session.selectedPlan] || PLAN_CATALOG.plan_basico_25;
+        return {
+          replyKind: 'remind_payment_proof',
+          interactive: null,
+          textFallback: createPlainTextPayload(
+            to,
+            `📸 Recibimos tu mensaje. Cuando tengas lista la *foto o PDF de tu comprobante* para el *${plan.label}*, envíala aquí mismo para completar tu registro (o escribe *menú* para volver al inicio).`,
+            false
+          ),
+          nextSessionState: 'awaiting_payment_proof',
+          selectedPlan: session.selectedPlan || ''
+        };
       }
 
       return {

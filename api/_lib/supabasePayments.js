@@ -1,0 +1,197 @@
+/**
+ * =========================================================================
+ * ENERGY BOX C.A. - PERSISTENCIA DE ATLETAS, PAGOS Y COMPROBANTES (SUPABASE)
+ * =========================================================================
+ * - Registra/actualiza la ficha única del atleta (Nombre + Cédula) en public.atletas.
+ * - Sube captures (JPG/PNG/WEBP/PDF) al bucket privado `comprobantes-pagos`.
+ * - Crea el asiento auditable en public.pagos con estado `pendiente`.
+ */
+
+import crypto from 'node:crypto';
+import { buildSupabaseHeaders, validateSupabaseOrigin } from './supabaseLeads.js';
+
+const SUPABASE_PAYMENTS_TIMEOUT_MS = 4500;
+const PRIVATE_BUCKET_NAME = 'comprobantes-pagos';
+
+function getVenezuelaYearMonth(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Caracas',
+      year: 'numeric',
+      month: '2-digit'
+    }).formatToParts(now);
+    const year = parts.find((p) => p.type === 'year')?.value || '2026';
+    const month = parts.find((p) => p.type === 'month')?.value || '12';
+    return `${year}-${month}`;
+  } catch {
+    return '2026-12';
+  }
+}
+
+/**
+ * Registra o actualiza Nombre + Cédula del atleta en public.atletas vía RPC.
+ */
+export async function upsertAthleteInSupabase({
+  telefono,
+  nombreCompleto,
+  cedula,
+  plan = '',
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+
+  if (!baseOrigin || !rawKey) {
+    return { saved: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+
+  try {
+    const response = await fetchImpl(`${baseOrigin}/rest/v1/rpc/upsert_whatsapp_athlete`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders(rawKey),
+      body: JSON.stringify({
+        p_telefono: String(telefono || '').replace(/\D/g, ''),
+        p_nombre_completo: String(nombreCompleto || '').trim(),
+        p_cedula: String(cedula || '').trim().toUpperCase(),
+        p_plan: String(plan || '').trim()
+      }),
+      signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+    });
+
+    if (!response.ok) {
+      return { saved: false, error: `SUPABASE_ATHLETE_HTTP_${response.status}` };
+    }
+
+    const data = await response.json();
+    return {
+      saved: true,
+      athlete: {
+        nombreCompleto: data?.athleteName || nombreCompleto,
+        cedula: data?.athleteCedula || cedula
+      }
+    };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { saved: false, error: code };
+  }
+}
+
+/**
+ * Sube el binario del comprobante al bucket privado `comprobantes-pagos` en Supabase Storage.
+ * La ruta se genera del lado servidor (cero nombres controlados por usuario -> 0 Path Traversal).
+ */
+export async function uploadPaymentProofToStorage({
+  telefono,
+  buffer,
+  mimeType = 'image/jpeg',
+  ext = 'jpg',
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch,
+  now = new Date()
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+
+  if (!baseOrigin || !rawKey) {
+    return { uploaded: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+  if (!Buffer.isBuffer(buffer) || buffer.byteLength === 0) {
+    return { uploaded: false, error: 'EMPTY_PROOF_BUFFER' };
+  }
+
+  const cleanPhone = String(telefono || '').replace(/\D/g, '') || 'unknown';
+  const safeExt = /^[a-z0-9]{2,4}$/.test(ext) ? ext : 'jpg';
+  const yearMonth = getVenezuelaYearMonth(now);
+  const randomSuffix = crypto.randomBytes(4).toString('hex');
+  const objectPath = `${yearMonth}/${cleanPhone}_${now.getTime()}_${randomSuffix}.${safeExt}`;
+
+  const uploadUrl = `${baseOrigin}/storage/v1/object/${PRIVATE_BUCKET_NAME}/${objectPath}`;
+  const headers = buildSupabaseHeaders(rawKey, mimeType);
+  headers['x-upsert'] = 'false';
+
+  try {
+    const response = await fetchImpl(uploadUrl, {
+      method: 'POST',
+      headers,
+      body: buffer,
+      signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+    });
+
+    if (!response.ok) {
+      return { uploaded: false, error: `SUPABASE_STORAGE_HTTP_${response.status}` };
+    }
+
+    return {
+      uploaded: true,
+      storagePath: `${PRIVATE_BUCKET_NAME}/${objectPath}`
+    };
+  } catch (err) {
+    const code =
+      err?.name === 'TimeoutError' ? 'SUPABASE_STORAGE_TIMEOUT' : 'SUPABASE_STORAGE_NETWORK_ERROR';
+    return { uploaded: false, error: code };
+  }
+}
+
+/**
+ * Registra la fila del pago en public.pagos vía RPC `register_whatsapp_payment`.
+ */
+export async function registerPaymentInSupabase({
+  telefono,
+  nombreCompleto = '',
+  cedula = '',
+  plan = 'por_confirmar',
+  montoRefUsd = 0,
+  comprobantePath = '',
+  comprobanteMime = '',
+  notaCliente = '',
+  whatsappMediaId = '',
+  whatsappMessageId = '',
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+
+  if (!baseOrigin || !rawKey) {
+    return { saved: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+
+  try {
+    const response = await fetchImpl(`${baseOrigin}/rest/v1/rpc/register_whatsapp_payment`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders(rawKey),
+      body: JSON.stringify({
+        p_telefono: String(telefono || '').replace(/\D/g, ''),
+        p_nombre_completo: String(nombreCompleto || '').trim(),
+        p_cedula: String(cedula || '').trim().toUpperCase(),
+        p_plan: String(plan || 'por_confirmar').trim(),
+        p_monto_ref_usd: Number(montoRefUsd || 0),
+        p_comprobante_path: String(comprobantePath || '').trim(),
+        p_comprobante_mime: String(comprobanteMime || '').trim(),
+        p_nota_cliente: String(notaCliente || '').trim().slice(0, 280),
+        p_whatsapp_media_id: String(whatsappMediaId || '').trim(),
+        p_whatsapp_message_id: String(whatsappMessageId || '').trim()
+      }),
+      signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+    });
+
+    if (!response.ok) {
+      return { saved: false, error: `SUPABASE_PAYMENT_HTTP_${response.status}` };
+    }
+
+    const data = await response.json();
+    return {
+      saved: true,
+      duplicate: Boolean(data?.duplicate),
+      paymentId: data?.paymentId ?? null,
+      fechaPagoVet: data?.fechaPagoVet || ''
+    };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { saved: false, error: code };
+  }
+}

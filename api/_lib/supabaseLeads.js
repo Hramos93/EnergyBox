@@ -4,25 +4,40 @@
  * =========================================================================
  * - Compatible tanto con llaves modernas `sb_secret_...` (cabecera `apikey` pura)
  *   como con llaves legacy JWT `eyJ...` (`apikey` + `Authorization: Bearer`).
- * - Guarda `p_ultimo_mensaje` y cuenta con fallback automático a la firma anterior
- *   de 5 parámetros si el código se despliega antes de correr la migración SQL.
+ * - Retorna estado conversacional, plan seleccionado y ficha del atleta (si ya
+ *   está registrado en public.atletas) en una sola llamada RPC (<40ms).
  */
 
 const SUPABASE_TIMEOUT_MS = 3000;
 const DEFAULT_SESSION_TTL_MINUTES = 720; // 12 horas de memoria conversacional
 
-export function buildSupabaseHeaders(secretKey) {
+export function buildSupabaseHeaders(secretKey, contentType = 'application/json') {
   const cleanKey = String(secretKey || '').trim();
   const headers = {
-    apikey: cleanKey,
-    'Content-Type': 'application/json'
+    apikey: cleanKey
   };
+
+  if (contentType) {
+    headers['Content-Type'] = contentType;
+  }
 
   if (cleanKey.startsWith('eyJ')) {
     headers.Authorization = `Bearer ${cleanKey}`;
   }
 
   return headers;
+}
+
+export function validateSupabaseOrigin(supabaseUrl) {
+  const rawUrl = typeof supabaseUrl === 'string' ? supabaseUrl.trim() : '';
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
 }
 
 export async function syncLeadWithSupabase({
@@ -43,14 +58,8 @@ export async function syncLeadWithSupabase({
     return { synced: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
   }
 
-  let baseOrigin;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') {
-      throw new Error('INSECURE_SUPABASE_URL');
-    }
-    baseOrigin = parsed.origin;
-  } catch {
+  const baseOrigin = validateSupabaseOrigin(rawUrl);
+  if (!baseOrigin) {
     return { synced: false, error: 'INVALID_SUPABASE_URL' };
   }
 
@@ -99,11 +108,20 @@ export async function syncLeadWithSupabase({
     }
 
     const data = await response.json();
+    const athleteRegistered = Boolean(data?.athleteRegistered && data?.athleteCedula);
     return {
       synced: true,
       duplicate: Boolean(data?.duplicate),
       previousState: typeof data?.previousState === 'string' ? data.previousState : null,
-      nextState: typeof data?.nextState === 'string' ? data.nextState : 'menu_active'
+      nextState: typeof data?.nextState === 'string' ? data.nextState : 'menu_active',
+      selectedPlan: typeof data?.selectedPlan === 'string' ? data.selectedPlan : '',
+      athleteRegistered,
+      athlete: athleteRegistered
+        ? {
+            nombreCompleto: typeof data?.athleteName === 'string' ? data.athleteName : '',
+            cedula: typeof data?.athleteCedula === 'string' ? data.athleteCedula : ''
+          }
+        : null
     };
   } catch (err) {
     const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
