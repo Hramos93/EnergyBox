@@ -119,7 +119,8 @@ export async function syncLeadWithSupabase({
       athlete: athleteRegistered
         ? {
             nombreCompleto: typeof data?.athleteName === 'string' ? data.athleteName : '',
-            cedula: typeof data?.athleteCedula === 'string' ? data.athleteCedula : ''
+            cedula: typeof data?.athleteCedula === 'string' ? data.athleteCedula : '',
+            fichaCompleta: Boolean(data?.athleteFichaCompleta)
           }
         : null
     };

@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ficha Oficial de Atleta | Energy Box C.A.</title>
+  <meta
+    name="description"
+    content="Registro oficial de atletas de Energy Box C.A. (RIF J-504118702) en Las Clavellinas, Guarenas. Completa tus datos de entrenamiento, salud y contacto de emergencia."
+  />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <link rel="canonical" href="https://www.energyboxvzla.com/registro" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.energyboxvzla.com/registro" />
+  <meta property="og:title" content="Ficha Oficial de Atleta | Energy Box C.A." />
+  <meta
+    property="og:description"
+    content="Completa en menos de un minuto tu ficha oficial de entrenamiento, salud y emergencia en Energy Box Guarenas."
+  />
+  <meta property="og:image" content="https://www.energyboxvzla.com/assets/favicon.jpg" />
+  <meta property="og:locale" content="es_VE" />
+
+  <link rel="icon" type="image/jpeg" href="/assets/favicon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root {
+      --primary: #FACC15;
+      --primary-hover: #EAB308;
+      --primary-soft: rgba(250, 204, 21, 0.14);
+      --dark-bg: #0B1120;
+      --darker-bg: #030712;
+      --card-bg: #111827;
+      --input-bg: #1F2937;
+      --text-main: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --border-color: #374151;
+      --border-strong: #4B5563;
+      --error: #F87171;
+      --error-bg: rgba(239, 68, 68, 0.14);
+      --success: #34D399;
+      --success-bg: rgba(16, 185, 129, 0.14);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #172033 0%, var(--dark-bg) 55%, var(--darker-bg) 100%);
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Utilidad accesible .visually-hidden (mantiene controles en árbol de accesibilidad) */
+    .visually-hidden:where(:not(:focus-within, :active)),
+    .visually-hidden-input {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 1000;
+      background-color: var(--primary);
+      color: var(--darker-bg);
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+    }
+
+    :where(a:any-link, button, input, select, textarea):focus-visible {
+      outline: 3px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .site-header {
+      background-color: rgba(3, 7, 18, 0.92);
+      border-bottom: 1px solid var(--border-color);
+      padding: 14px 0;
+      backdrop-filter: blur(8px);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 18px;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-main);
+      min-block-size: 44px;
+    }
+
+    .brand-logo {
+      display: block;
+      height: auto;
+      max-width: 132px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .back-link:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    main {
+      flex: 1;
+      padding: 28px 0 56px;
+    }
+
+    .hero-header {
+      margin-block-end: 22px;
+    }
+
+    .rif-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      margin-block-end: 10px;
+    }
+
+    h1 {
+      font-size: clamp(1.65rem, 4.5vw, 2.15rem);
+      font-weight: 800;
+      line-height: 1.2;
+      color: #FFFFFF;
+      margin-block-end: 8px;
+    }
+
+    h1 span {
+      color: var(--primary);
+    }
+
+    .lead-copy {
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
+
+    .form-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: clamp(18px, 4vw, 28px);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.4);
+    }
+
+    fieldset.section-group {
+      border: 0;
+      padding: 0;
+      margin: 0 0 26px 0;
+      min-inline-size: 0;
+    }
+
+    fieldset.section-group + fieldset.section-group {
+      padding-block-start: 24px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    legend.section-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-block-end: 16px;
+      width: 100%;
+    }
+
+    .step-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background-color: var(--primary);
+      color: var(--darker-bg);
+      font-size: 0.88rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .field:last-child {
+      margin-block-end: 0;
+    }
+
+    .field-row-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+      margin-block-end: 1.25rem;
+    }
+
+    @media (min-width: 560px) {
+      .field-row-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-row-2 .field {
+      margin-block-end: 0;
+    }
+
+    label.field-label,
+    .sub-legend {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .req-star {
+      color: var(--primary);
+      margin-inline-start: 2px;
+    }
+
+    .opt-tag {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-inline-start: 4px;
+    }
+
+    .field-hint {
+      display: block;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin-block-end: 2px;
+    }
+
+    input[type="text"],
+    input[type="tel"],
+    input[type="date"],
+    select,
+    textarea {
+      font: inherit;
+      font-size: max(1rem, 1em);
+      color: #FFFFFF;
+      background-color: var(--input-bg);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.72rem 0.9rem;
+      min-block-size: 48px;
+      width: 100%;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      color-scheme: dark;
+    }
+
+    @media (pointer: coarse) {
+      input[type="text"],
+      input[type="tel"],
+      input[type="date"],
+      select {
+        min-block-size: 52px;
+      }
+    }
+
+    textarea {
+      min-block-size: 92px;
+      resize: vertical;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: #6B7280;
+    }
+
+    .id-combo {
+      display: grid;
+      grid-template-columns: 76px 1fr;
+      gap: 8px;
+    }
+
+    /* Validación diferida tras interacción (:user-invalid + fallback JS) */
+    :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+      border-color: var(--error);
+      background-color: var(--error-bg);
+    }
+
+    :is(input, select, textarea):is(:user-valid, .user-valid-fallback):not([id="instagram"]) {
+      border-color: rgba(52, 211, 153, 0.65);
+    }
+
+    .error-msg {
+      display: none;
+      color: var(--error);
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-block-start: 2px;
+    }
+
+    .field:has(:is(:user-invalid, .user-invalid-fallback)) .error-msg,
+    .error-msg.is-visible {
+      display: block;
+    }
+
+    /* Aviso automático de minoría de edad (<18) */
+    .minor-callout {
+      background-color: var(--primary-soft);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      color: #FEF08A;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      margin-block-top: 6px;
+    }
+
+    /* Botones radio táctiles (1 toque) */
+    fieldset.choice-fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0 0 1.3rem 0;
+      min-inline-size: 0;
+    }
+
+    fieldset.choice-fieldset:last-child {
+      margin-block-end: 0;
+    }
+
+    .pills-grid-shifts {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-block-start: 6px;
+    }
+
+    @media (min-width: 520px) {
+      .pills-grid-shifts {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .pills-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-block-start: 6px;
+    }
+
+    @media (min-width: 520px) {
+      .pills-grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .pills-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-block-start: 6px;
+    }
+
+    .pill-option {
+      position: relative;
+      display: flex;
+    }
+
+    .pill-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      width: 100%;
+      min-block-size: 48px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background-color: var(--input-bg);
+      border: 1.5px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    @media (pointer: coarse) {
+      .pill-label {
+        min-block-size: 52px;
+      }
+    }
+
+    .pill-label:hover {
+      border-color: var(--primary);
+    }
+
+    .visually-hidden-input:checked + .pill-label {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: var(--darker-bg);
+      font-weight: 700;
+    }
+
+    .visually-hidden-input:focus-visible + .pill-label {
+      outline: 3px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    /* Checkbox legal */
+    .legal-box {
+      background-color: rgba(31, 41, 55, 0.65);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+      margin-block: 6px 18px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      margin-block-start: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .checkbox-row label {
+      font-size: 0.9rem;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .checkbox-row a {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Honeypot invisible */
+    .hp-trap {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+
+    .submit-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-block-size: 54px;
+      padding: 14px 20px;
+      border: 0;
+      border-radius: 12px;
+      background-color: var(--primary);
+      color: var(--darker-bg);
+      font: inherit;
+      font-size: 1.06rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    .status-banner {
+      margin-block-end: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .status-banner.is-error {
+      background-color: var(--error-bg);
+      border: 1px solid var(--error);
+      color: #FCA5A5;
+    }
+
+    /* Vista de éxito */
+    .success-panel {
+      text-align: center;
+      padding: 18px 8px;
+    }
+
+    .success-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background-color: var(--success-bg);
+      border: 2px solid var(--success);
+      font-size: 1.9rem;
+      margin-block-end: 14px;
+    }
+
+    .success-panel h2 {
+      font-size: 1.55rem;
+      color: #FFFFFF;
+      margin-block-end: 8px;
+    }
+
+    .success-panel p {
+      color: var(--text-muted);
+      margin-block-end: 20px;
+    }
+
+    .success-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (min-width: 480px) {
+      .success-actions {
+        flex-direction: row;
+        justify-content: center;
+      }
+    }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 48px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-strong);
+      color: var(--text-main);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .btn-wa {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 48px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      background-color: var(--primary);
+      color: var(--darker-bg);
+      text-decoration: none;
+      font-weight: 800;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border-color);
+      background-color: var(--darker-bg);
+      padding: 20px 0;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .site-footer a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a href="#main-heading" class="skip-link visually-hidden">Saltar al formulario de registro</a>
+    <div class="container header-inner">
+      <a href="/" class="brand-link">
+        <img
+          src="/assets/energy-box-logo.png"
+          alt="Energy Box Guarenas — Inicio"
+          class="brand-logo"
+          width="132"
+          height="44"
+        />
+      </a>
+      <nav aria-label="Principal">
+        <a href="/" class="back-link">Volver al inicio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="hero-header">
+        <span class="rif-badge">⚡ ENERGY BOX C.A. &bull; RIF J-504118702</span>
+        <h1 id="main-heading" tabindex="-1">Ficha Oficial de <span>Atleta</span></h1>
+        <p class="lead-copy">
+          Toma menos de 45 segundos. Quedarás vinculado automáticamente con tus pagos por WhatsApp y tus coaches conocerán tus datos de seguridad antes de entrenar.
+        </p>
+      </div>
+
+      <div class="form-card">
+        <div id="submit-status" class="status-banner is-error" role="alert" hidden></div>
+
+        <form id="athlete-form" action="/api/registro-atleta" method="POST">
+          <!-- Honeypot oculto anti-spam -->
+          <div class="hp-trap" aria-hidden="true">
+            <label for="website_url">No llenar este campo</label>
+            <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <!-- BLOQUE 1: IDENTIDAD Y CONTACTO -->
+          <fieldset class="section-group">
+            <legend class="section-legend">
+              <span class="step-number" aria-hidden="true">1</span>
+              Tus datos personales
+            </legend>
+
+            <div class="field">
+              <label for="nombreCompleto" class="field-label">
+                Nombre y Apellido <span class="req-star" aria-hidden="true">*</span>
+              </label>
+              <input
+                type="text"
+                id="nombreCompleto"
+                name="nombreCompleto"
+                autocomplete="name"
+                enterkeyhint="next"
+                required
+                minlength="4"
+                maxlength="80"
+                placeholder="Ej. Carlos Rodríguez"
+                data-error="err-nombre"
+              />
+              <div id="err-nombre" class="error-msg">
+                <span role="img" aria-label="Error">❌</span> Escribe tu nombre y apellido completos.
+              </div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="cedula" class="field-label">
+                  Cédula de Identidad <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <span id="hint-cedula" class="field-hint">Solo números, sin puntos.</span>
+                <div class="id-combo">
+                  <select id="tipoDocumento" name="tipoDocumento" aria-label="Nacionalidad de cédula">
+                    <option value="V">V-</option>
+                    <option value="E">E-</option>
+                  </select>
+                  <input
+                    type="text"
+                    id="cedula"
+                    name="cedula"
+                    inputmode="numeric"
+                    pattern="[0-9.\s\-]{6,12}"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    enterkeyhint="next"
+                    required
+                    placeholder="20123456"
+                    aria-describedby="hint-cedula"
+                    data-error="err-cedula"
+                  />
+                </div>
+                <div id="err-cedula" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Ingresa una cédula válida (6 a 9 dígitos).
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="telefono" class="field-label">
+                  Teléfono WhatsApp <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <span id="hint-telefono" class="field-hint">El mismo desde donde escribes al box.</span>
+                <input
+                  type="tel"
+                  id="telefono"
+                  name="telefono"
+                  autocomplete="tel"
+                  inputmode="tel"
+                  enterkeyhint="next"
+                  required
+                  placeholder="0414-1234567"
+                  aria-describedby="hint-telefono"
+                  data-error="err-telefono"
+                />
+                <div id="err-telefono" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Ingresa un número de WhatsApp válido (ej. 0414-1234567).
+                </div>
+              </div>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="fechaNacimiento" class="field-label">
+                  Fecha de Nacimiento <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="date"
+                  id="fechaNacimiento"
+                  name="fechaNacimiento"
+                  autocomplete="bday"
+                  required
+                  min="1935-01-01"
+                  max="2016-12-31"
+                  data-error="err-nacimiento"
+                />
+                <div id="err-nacimiento" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Selecciona tu fecha de nacimiento real.
+                </div>
+                <div id="minor-notice" class="minor-callout" hidden>
+                  ⚖️ <strong>Atleta menor de 18 años:</strong> Tu contacto de emergencia abajo debe ser tu Madre, Padre o Representante Legal que autoriza tu práctica deportiva.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="sectorResidencia" class="field-label">
+                  Sector o Urbanización <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="sectorResidencia"
+                  name="sectorResidencia"
+                  list="sectores-guarenas"
+                  autocomplete="address-level2"
+                  enterkeyhint="next"
+                  required
+                  minlength="3"
+                  maxlength="120"
+                  placeholder="Ej. Las Clavellinas, 27 de Febrero"
+                  data-error="err-sector"
+                />
+                <datalist id="sectores-guarenas">
+                  <option value="Las Clavellinas, Guarenas"></option>
+                  <option value="27 de Febrero (Menca de Leoni)"></option>
+                  <option value="Urbanización El Ingenio"></option>
+                  <option value="Trapichito, Guarenas"></option>
+                  <option value="Ciudad Casarapa"></option>
+                  <option value="Oropeza Castillo"></option>
+                  <option value="Ruiz Pineda, Guarenas"></option>
+                  <option value="Villa Panamericana"></option>
+                  <option value="Guatire"></option>
+                </datalist>
+                <div id="err-sector" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Indica tu sector o urbanización.
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="instagram" class="field-label">
+                Usuario de Instagram <span class="opt-tag">(Opcional — para etiquetarte en @energy.box1)</span>
+              </label>
+              <input
+                type="text"
+                id="instagram"
+                name="instagram"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="next"
+                maxlength="40"
+                placeholder="@tu_usuario"
+                data-error="err-instagram"
+              />
+              <div id="err-instagram" class="error-msg">
+                <span role="img" aria-label="Error">❌</span> Usa solo letras, números, puntos o guion bajo.
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- BLOQUE 2: ENTRENAMIENTO (1 TOQUE) -->
+          <fieldset class="section-group">
+            <legend class="section-legend">
+              <span class="step-number" aria-hidden="true">2</span>
+              Tu entrenamiento (1 toque)
+            </legend>
+
+            <fieldset class="choice-fieldset">
+              <legend class="sub-legend">
+                🕒 Turno habitual en el que piensas entrenar <span class="req-star" aria-hidden="true">*</span>
+              </legend>
+              <div class="pills-grid-shifts">
+                <div class="pill-option">
+                  <input type="radio" id="shift-630am" name="turnoHabitual" value="6:30 AM" class="visually-hidden-input" required />
+                  <label for="shift-630am" class="pill-label">6:30 AM</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="shift-730am" name="turnoHabitual" value="7:30 AM" class="visually-hidden-input" />
+                  <label for="shift-730am" class="pill-label">7:30 AM</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="shift-630pm" name="turnoHabitual" value="6:30 PM" class="visually-hidden-input" />
+                  <label for="shift-630pm" class="pill-label">6:30 PM</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="shift-730pm" name="turnoHabitual" value="7:30 PM" class="visually-hidden-input" />
+                  <label for="shift-730pm" class="pill-label">7:30 PM</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="shift-var" name="turnoHabitual" value="Variable" class="visually-hidden-input" />
+                  <label for="shift-var" class="pill-label">Variable</label>
+                </div>
+              </div>
+              <div id="err-turno" class="error-msg">
+                <span role="img" aria-label="Error">❌</span> Elige un turno habitual.
+              </div>
+            </fieldset>
+
+            <fieldset class="choice-fieldset">
+              <legend class="sub-legend">
+                🏋️ Experiencia previa <span class="req-star" aria-hidden="true">*</span>
+              </legend>
+              <div class="pills-grid-3">
+                <div class="pill-option">
+                  <input type="radio" id="exp-cero" name="experienciaPrevia" value="desde_cero" class="visually-hidden-input" required />
+                  <label for="exp-cero" class="pill-label">🌱 Empiezo desde cero</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="exp-gym" name="experienciaPrevia" value="intermedio_gym" class="visually-hidden-input" />
+                  <label for="exp-gym" class="pill-label">⚡ Entreno gym / funcional</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="exp-cf" name="experienciaPrevia" value="crossfit" class="visually-hidden-input" />
+                  <label for="exp-cf" class="pill-label">🔥 Practico CrossFit</label>
+                </div>
+              </div>
+              <div id="err-experiencia" class="error-msg">
+                <span role="img" aria-label="Error">❌</span> Selecciona tu experiencia previa.
+              </div>
+            </fieldset>
+          </fieldset>
+
+          <!-- BLOQUE 3: EMERGENCIA Y SALUD -->
+          <fieldset class="section-group">
+            <legend class="section-legend">
+              <span class="step-number" aria-hidden="true">3</span>
+              Emergencia y salud deportiva
+            </legend>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="emergenciaNombre" class="field-label">
+                  Contacto de Emergencia <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <span id="hint-em-nombre" class="field-hint">Nombre de familiar o persona cercana.</span>
+                <input
+                  type="text"
+                  id="emergenciaNombre"
+                  name="emergenciaNombre"
+                  autocomplete="off"
+                  enterkeyhint="next"
+                  required
+                  minlength="3"
+                  maxlength="80"
+                  placeholder="Ej. María Gómez"
+                  aria-describedby="hint-em-nombre"
+                  data-error="err-emergencia-nombre"
+                />
+                <div id="err-emergencia-nombre" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Indica el nombre de tu contacto de emergencia.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="emergenciaParentesco" class="field-label">
+                  Parentesco <span class="req-star" aria-hidden="true">*</span>
+                </label>
+                <span id="hint-parentesco" class="field-hint">Relación contigo.</span>
+                <select
+                  id="emergenciaParentesco"
+                  name="emergenciaParentesco"
+                  aria-describedby="hint-parentesco"
+                >
+                  <option value="Madre / Padre">Madre / Padre</option>
+                  <option value="Pareja / Esposo(a)">Pareja / Esposo(a)</option>
+                  <option value="Hermano(a)">Hermano(a)</option>
+                  <option value="Hijo(a)">Hijo(a)</option>
+                  <option value="Representante Legal">Representante Legal</option>
+                  <option value="Familiar / Amigo(a)">Familiar / Amigo(a)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="emergenciaTelefono" class="field-label">
+                Teléfono de Emergencia <span class="req-star" aria-hidden="true">*</span>
+              </label>
+              <span id="hint-em-tel" class="field-hint">Debe ser distinto a tu propio número de WhatsApp.</span>
+              <input
+                type="tel"
+                id="emergenciaTelefono"
+                name="emergenciaTelefono"
+                autocomplete="off"
+                inputmode="tel"
+                enterkeyhint="next"
+                required
+                placeholder="0412-9876543"
+                aria-describedby="hint-em-tel"
+                data-error="err-emergencia-tel"
+              />
+              <div id="err-emergencia-tel" class="error-msg">
+                <span role="img" aria-label="Error">❌</span> Ingresa un teléfono de emergencia válido y distinto al tuyo.
+              </div>
+            </div>
+
+            <fieldset class="choice-fieldset">
+              <legend class="sub-legend">
+                🩺 ¿Tienes alguna lesión, alergia o condición de salud (crónica o medicación)? <span class="req-star" aria-hidden="true">*</span>
+              </legend>
+              <div class="pills-grid-2">
+                <div class="pill-option">
+                  <input type="radio" id="salud-no" name="tieneCondicionSalud" value="no" class="visually-hidden-input" checked required />
+                  <label for="salud-no" class="pill-label">✅ No, ninguna</label>
+                </div>
+                <div class="pill-option">
+                  <input type="radio" id="salud-si" name="tieneCondicionSalud" value="si" class="visually-hidden-input" />
+                  <label for="salud-si" class="pill-label">🩺 Sí, indicar al coach</label>
+                </div>
+              </div>
+            </fieldset>
+
+            <div id="health-detail-wrapper" class="field" style="margin-top: 14px;" hidden>
+              <label for="detalleCondicionSalud" class="field-label">
+                Describe brevemente tu lesión, alergia o medicación <span class="req-star" aria-hidden="true">*</span>
+              </label>
+              <span id="hint-salud" class="field-hint">Confidencial para que tus coaches adapten tus ejercicios con seguridad.</span>
+              <textarea
+                id="detalleCondicionSalud"
+                name="detalleCondicionSalud"
+                maxlength="280"
+                placeholder="Ej. Molestia en rodilla derecha al hacer sentadilla profunda / Alergia a..."
+                aria-describedby="hint-salud"
+                data-error="err-salud"
+              ></textarea>
+              <div id="err-salud" class="error-msg">
+                <span role="img" aria-label="Error">❌</span> Por favor describe tu condición o lesión para tu coach.
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- BLOQUE 4: ACEPTACIÓN LEGAL Y ENVÍO -->
+          <div class="legal-box">
+            <div class="checkbox-row">
+              <input
+                type="checkbox"
+                id="aceptaTerminos"
+                name="aceptaTerminos"
+                required
+                data-error="err-terminos"
+              />
+              <label for="aceptaTerminos">
+                Confirmo que la información suministrada es verídica y acepto las
+                <a href="/condiciones" target="_blank" rel="noopener noreferrer">Condiciones del Servicio y Normas del Box</a>
+                y la
+                <a href="/privacidad" target="_blank" rel="noopener noreferrer">Política de Privacidad</a>
+                de Energy Box C.A.
+              </label>
+            </div>
+            <div id="err-terminos" class="error-msg" style="margin-top: 8px;">
+              <span role="img" aria-label="Error">❌</span> Marca la casilla para aceptar las normas y condiciones del box.
+            </div>
+          </div>
+
+          <button type="submit" id="submit-btn" class="submit-btn" enterkeyhint="done">
+            Guardar mi Ficha de Atleta ⚡
+          </button>
+        </form>
+
+        <!-- Pantalla de éxito al completar -->
+        <div id="success-view" class="success-panel" hidden>
+          <div class="success-icon" aria-hidden="true">✅</div>
+          <h2 id="success-heading" tabindex="-1">¡Ficha registrada con éxito!</h2>
+          <p id="success-copy">
+            Tus datos ya quedaron resguardados en Energy Box y vinculados con tu número de WhatsApp para tus pagos y entrenamientos en Las Clavellinas.
+          </p>
+          <div class="success-actions">
+            <a
+              href="https://wa.me/584149147288?text=men%C3%BA"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-wa"
+            >
+              Ir al WhatsApp de Energy Box 💬
+            </a>
+            <a href="/" class="btn-outline">Volver a la página principal</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        &copy; 2026 <strong>Energy Box C.A.</strong> (RIF J-504118702) &bull; Las Clavellinas, Guarenas &bull;
+        <a href="/privacidad">Privacidad</a> &bull; <a href="/condiciones">Condiciones</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const form = document.getElementById('athlete-form');
+      const submitBtn = document.getElementById('submit-btn');
+      const statusBanner = document.getElementById('submit-status');
+      const successView = document.getElementById('success-view');
+      const successHeading = document.getElementById('success-heading');
+
+      const phoneInput = document.getElementById('telefono');
+      const emergPhoneInput = document.getElementById('emergenciaTelefono');
+      const birthInput = document.getElementById('fechaNacimiento');
+      const minorNotice = document.getElementById('minor-notice');
+      const parentescoSelect = document.getElementById('emergenciaParentesco');
+      const saludSi = document.getElementById('salud-si');
+      const saludNo = document.getElementById('salud-no');
+      const healthWrapper = document.getElementById('health-detail-wrapper');
+      const healthTextarea = document.getElementById('detalleCondicionSalud');
+
+      // Pre-llenar teléfono de forma limpia si viene desde enlace de WhatsApp y limpiar URL
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const preTel = (params.get('tel') || '').replace(/[^\d+]/g, '');
+        if (preTel && phoneInput && !phoneInput.value) {
+          phoneInput.value = preTel.startsWith('58') && preTel.length === 12
+            ? '0' + preTel.slice(2)
+            : preTel;
+        }
+        if (params.has('tel') && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      } catch {
+        // Ignorar errores de URLSearchParams
+      }
+
+      function normalizeComparableVePhone(raw) {
+        const d = String(raw || '').replace(/\D/g, '');
+        if (d.length === 13 && d.startsWith('580')) return '58' + d.slice(3);
+        if (d.length === 11 && d.startsWith('0')) return '58' + d.slice(1);
+        if (d.length === 10 && /^[24]\d{9}$/.test(d)) return '58' + d;
+        return d;
+      }
+
+      // Validación cruzada: emergencia distinto al teléfono principal
+      function checkEmergencyDistinct() {
+        const p1 = normalizeComparableVePhone(phoneInput.value);
+        const p2 = normalizeComparableVePhone(emergPhoneInput.value);
+        if (p1 && p2 && p1.length >= 10 && p1 === p2) {
+          emergPhoneInput.setCustomValidity('Debe ser un teléfono distinto al tuyo.');
+        } else {
+          emergPhoneInput.setCustomValidity('');
+        }
+      }
+
+      phoneInput.addEventListener('input', checkEmergencyDistinct);
+      emergPhoneInput.addEventListener('input', checkEmergencyDistinct);
+      emergPhoneInput.addEventListener('blur', checkEmergencyDistinct);
+
+      // Cálculo dinámico de minoría de edad (<18)
+      birthInput.addEventListener('change', () => {
+        const val = birthInput.value;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+          minorNotice.hidden = true;
+          return;
+        }
+        const [y, m, d] = val.split('-').map(Number);
+        const now = new Date();
+        let age = now.getFullYear() - y;
+        if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) {
+          age -= 1;
+        }
+        const isMinor = age >= 10 && age < 18;
+        minorNotice.hidden = !isMinor;
+        if (isMinor) {
+          parentescoSelect.value = 'Representante Legal';
+        }
+      });
+
+      // Despliegue condicional de detalle médico
+      function toggleHealthDetail() {
+        const show = saludSi.checked;
+        healthWrapper.hidden = !show;
+        healthTextarea.required = show;
+        if (!show) {
+          healthTextarea.value = '';
+          healthTextarea.setCustomValidity('');
+        }
+      }
+
+      saludSi.addEventListener('change', toggleHealthDetail);
+      saludNo.addEventListener('change', toggleHealthDetail);
+
+      // Sincronización ARIA accesible (:user-invalid + aria-describedby dinámico)
+      const announcer = document.createElement('div');
+      announcer.setAttribute('aria-live', 'polite');
+      announcer.className = 'visually-hidden';
+      document.body.appendChild(announcer);
+      let announceTimer;
+
+      function linkError(el, shown) {
+        const errorId = el.dataset?.error;
+        if (!errorId) return;
+        const ids = (el.getAttribute('aria-describedby') || '')
+          .split(/\s+/)
+          .filter((id) => id && id !== errorId);
+        if (shown) ids.push(errorId);
+        if (ids.length > 0) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+      }
+
+      const dirtyState = new WeakMap();
+
+      function syncFieldState(el, announce = false) {
+        if (!el || !el.matches || !el.matches('input, select, textarea')) return;
+        const state = dirtyState.get(el);
+        const interacted = Boolean(state && state.hasBlurred && state.hasInteracted);
+        let isInvalid = false;
+        try {
+          isInvalid = el.matches(':user-invalid') || (interacted && !el.validity.valid);
+        } catch {
+          isInvalid = interacted && !el.validity.valid;
+        }
+
+        el.classList.toggle('user-invalid-fallback', isInvalid);
+        el.classList.toggle('user-valid-fallback', interacted && el.validity.valid);
+        el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+        linkError(el, isInvalid);
+
+        const errNode = el.dataset?.error ? document.getElementById(el.dataset.error) : null;
+        if (errNode) {
+          errNode.classList.toggle('is-visible', isInvalid);
+        }
+
+        if (isInvalid && announce && errNode) {
+          clearTimeout(announceTimer);
+          announcer.textContent = '';
+          announceTimer = setTimeout(() => {
+            announcer.textContent = errNode.textContent.replace(/\s+/g, ' ').trim();
+          }, 450);
+        }
+      }
+
+      form.querySelectorAll('input, select, textarea').forEach((el) => {
+        el.setAttribute('aria-invalid', 'false');
+      });
+
+      form.addEventListener('input', (e) => {
+        const el = e.target;
+        const st = dirtyState.get(el) || { hasInteracted: false, hasBlurred: false };
+        st.hasInteracted = true;
+        dirtyState.set(el, st);
+        if (st.hasBlurred) syncFieldState(el, false);
+      });
+
+      form.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el.name === 'turnoHabitual') {
+          document.getElementById('err-turno').classList.remove('is-visible');
+        }
+        if (el.name === 'experienciaPrevia') {
+          document.getElementById('err-experiencia').classList.remove('is-visible');
+        }
+        const st = dirtyState.get(el) || { hasInteracted: true, hasBlurred: true };
+        st.hasInteracted = true;
+        dirtyState.set(el, st);
+        syncFieldState(el, true);
+      });
+
+      form.addEventListener('blur', (e) => {
+        const el = e.target;
+        const st = dirtyState.get(el) || { hasInteracted: false, hasBlurred: false };
+        st.hasBlurred = true;
+        dirtyState.set(el, st);
+        if (st.hasInteracted) syncFieldState(el, true);
+      }, true);
+
+      form.addEventListener('invalid', (e) => {
+        e.preventDefault();
+        const el = e.target;
+        dirtyState.set(el, { hasInteracted: true, hasBlurred: true });
+        syncFieldState(el, false);
+        if (el.name === 'turnoHabitual') {
+          document.getElementById('err-turno').classList.add('is-visible');
+        }
+        if (el.name === 'experienciaPrevia') {
+          document.getElementById('err-experiencia').classList.add('is-visible');
+        }
+      }, true);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        statusBanner.hidden = true;
+        checkEmergencyDistinct();
+
+        if (!form.checkValidity()) {
+          const firstInvalid = form.querySelector(':invalid');
+          if (firstInvalid) {
+            firstInvalid.focus();
+          }
+          return;
+        }
+
+        const fd = new FormData(form);
+        const payload = {
+          website_url: fd.get('website_url') || '',
+          nombreCompleto: fd.get('nombreCompleto') || '',
+          tipoDocumento: fd.get('tipoDocumento') || 'V',
+          cedula: fd.get('cedula') || '',
+          telefono: fd.get('telefono') || '',
+          fechaNacimiento: fd.get('fechaNacimiento') || '',
+          sectorResidencia: fd.get('sectorResidencia') || '',
+          instagram: fd.get('instagram') || '',
+          turnoHabitual: fd.get('turnoHabitual') || '',
+          experienciaPrevia: fd.get('experienciaPrevia') || '',
+          emergenciaNombre: fd.get('emergenciaNombre') || '',
+          emergenciaParentesco: fd.get('emergenciaParentesco') || 'Madre / Padre',
+          emergenciaTelefono: fd.get('emergenciaTelefono') || '',
+          tieneCondicionSalud: fd.get('tieneCondicionSalud') === 'si',
+          detalleCondicionSalud: fd.get('detalleCondicionSalud') || '',
+          aceptaTerminos: document.getElementById('aceptaTerminos').checked
+        };
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Guardando tu ficha...';
+
+        try {
+          const res = await fetch('/api/registro-atleta', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            statusBanner.textContent =
+              data.message || 'Verifica los campos marcados e intenta nuevamente.';
+            statusBanner.hidden = false;
+            if (data.field && document.getElementById(data.field)) {
+              const target = document.getElementById(data.field);
+              dirtyState.set(target, { hasInteracted: true, hasBlurred: true });
+              target.focus();
+            } else {
+              statusBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+          }
+
+          form.hidden = true;
+          successView.hidden = false;
+          document.title = '¡Ficha Registrada! | Energy Box C.A.';
+          successHeading.focus();
+        } catch {
+          statusBanner.textContent =
+            'Error de conexión. Verifica tu internet e intenta nuevamente.';
+          statusBanner.hidden = false;
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Guardar mi Ficha de Atleta ⚡';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

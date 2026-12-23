@@ -7,6 +7,10 @@
     {
       "source": "/terminos",
       "destination": "/condiciones/index.html"
+    },
+    {
+      "source": "/ficha",
+      "destination": "/registro/index.html"
     }
   ],
   "headers": [
@@ -50,6 +54,23 @@
         {
           "key": "X-Frame-Options",
           "value": "SAMEORIGIN"
+        }
+      ]
+    },
+    {
+      "source": "/(registro|ficha)(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
         }
       ]
     }

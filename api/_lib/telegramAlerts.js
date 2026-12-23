@@ -330,3 +330,100 @@ export async function sendCoachTelegramPaymentAlert({
     return { alerted: false, error: code };
   }
 }
+
+/**
+ * Envía tarjeta de Ficha Oficial de Atleta a los coaches en Telegram cuando alguien
+ * completa https://www.energyboxvzla.com/registro, resaltando condiciones médicas o minoría de edad.
+ */
+export async function sendCoachTelegramRegistrationAlert(
+  athleteData,
+  {
+    botToken = process.env.TELEGRAM_BOT_TOKEN,
+    chatId = process.env.TELEGRAM_CHAT_ID,
+    fetchImpl = globalThis.fetch,
+    now = new Date()
+  } = {}
+) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  const cleanChatId = typeof chatId === 'string' ? chatId.trim() : '';
+
+  if (!cleanToken || !cleanChatId) {
+    return { alerted: false, reason: 'MISSING_TELEGRAM_CREDENTIALS' };
+  }
+
+  const headerTitle = athleteData.tieneCondicionSalud
+    ? '<b>⚠️ NUEVA FICHA DE ATLETA (ATENCIÓN SALUD) — ENERGY BOX</b>'
+    : '<b>🏋️ NUEVA FICHA DE ATLETA — ENERGY BOX</b>';
+
+  const ageBadge = athleteData.esMenorEdad
+    ? `${athleteData.edad} años · ⚖️ MENOR DE EDAD`
+    : `${athleteData.edad} años`;
+
+  const lines = [
+    headerTitle,
+    ``,
+    `👤 <b>Atleta:</b> ${escapeTelegramHtml(athleteData.nombreCompleto)} (${escapeTelegramHtml(ageBadge)})`,
+    `🪪 <b>Cédula:</b> ${escapeTelegramHtml(athleteData.cedula)}`,
+    `📱 <b>WhatsApp:</b> +${escapeTelegramHtml(athleteData.telefono)}`,
+    `🕒 <b>Turno habitual:</b> ${escapeTelegramHtml(athleteData.turnoHabitual)}`,
+    `⚡ <b>Experiencia:</b> ${escapeTelegramHtml(athleteData.experienciaLabel)}`,
+    `📍 <b>Sector:</b> ${escapeTelegramHtml(athleteData.sectorResidencia)}`
+  ];
+
+  if (athleteData.instagramHandle) {
+    lines.push(`📸 <b>Instagram:</b> ${escapeTelegramHtml(athleteData.instagramHandle)}`);
+  }
+
+  lines.push(
+    `🆘 <b>Emergencia:</b> ${escapeTelegramHtml(athleteData.emergenciaNombre)} (${escapeTelegramHtml(athleteData.emergenciaParentesco)}) — +${escapeTelegramHtml(athleteData.emergenciaTelefono)}`
+  );
+
+  if (athleteData.tieneCondicionSalud) {
+    lines.push(
+      `🩺 <b>Condición / Lesión / Alergia:</b> ⚠️ "${escapeTelegramHtml(athleteData.detalleCondicionSalud)}"`
+    );
+  } else {
+    lines.push(`🩺 <b>Salud:</b> Sin lesiones ni alergias reportadas ✅`);
+  }
+
+  lines.push(`🕒 <b>Hora (VET):</b> ${escapeTelegramHtml(formatVenezuelaTimestamp(now))}`);
+
+  const shortName = athleteData.nombreCompleto.split(/\s+/)[0] || 'Atleta';
+  const welcomeMsg = `Hola ${shortName}! Ya recibimos tu ficha oficial de atleta en Energy Box 💪 ¡Bienvenido/a a nuestra comunidad en Las Clavellinas!`;
+  const waUrl = `https://wa.me/${athleteData.telefono}?text=${encodeURIComponent(welcomeMsg)}`;
+
+  try {
+    const response = await fetchImpl(
+      `https://api.telegram.org/bot${cleanToken}/sendMessage`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: cleanChatId,
+          text: lines.join('\n'),
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          reply_markup: {
+            inline_keyboard: [
+              [
+                {
+                  text: `💬 Saludar a ${shortName} en WhatsApp`,
+                  url: waUrl
+                }
+              ]
+            ]
+          }
+        }),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+      }
+    );
+
+    if (!response.ok) {
+      return { alerted: false, error: `TELEGRAM_HTTP_${response.status}` };
+    }
+    return { alerted: true };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'TELEGRAM_TIMEOUT' : 'TELEGRAM_NETWORK_ERROR';
+    return { alerted: false, error: code };
+  }
+}

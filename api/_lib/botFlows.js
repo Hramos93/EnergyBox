@@ -722,14 +722,19 @@ export function buildPaymentProofReceivedMessage(
   const plan = PLAN_CATALOG[planCode];
   const athleteLabel = athlete?.nombreCompleto || firstName || 'Atleta Energy Box';
   const cedulaLine = athlete?.cedula ? `• *Cédula:* ${athlete.cedula}\n` : '';
+  const fichaLine =
+    athlete?.fichaCompleta === true
+      ? ''
+      : `\n📋 *¿Aún no has llenado tu Ficha de Salud y Emergencia?* Complétala una sola vez en 40 seg aquí:\n👉 https://www.energyboxvzla.com/registro\n`;
   const body =
     `🧾 *¡Comprobante recibido, ${firstName || athleteLabel}!* 🙌\n\n` +
     `Ya registramos tu soporte de pago en *Energy Box*:\n` +
     `• *Atleta:* ${athleteLabel}\n` +
     cedulaLine +
     `• *Plan:* ${plan.label} (Ref $${plan.usdRef})\n` +
-    `• *Estado:* En verificación administrativa ✅\n\n` +
-    `Nuestro equipo validará la operación en banco. ¡Nos vemos en el box para entrenar con todo! 💪🔥\n\n` +
+    `• *Estado:* En verificación administrativa ✅\n` +
+    fichaLine +
+    `\nNuestro equipo validará la operación en banco. ¡Nos vemos en el box para entrenar con todo! 💪🔥\n\n` +
     `_(Escribe *menú* cuando desees volver a las opciones principales)._`;
 
   return {

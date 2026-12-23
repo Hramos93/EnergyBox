@@ -69,9 +69,65 @@ export async function upsertAthleteInSupabase({
       saved: true,
       athlete: {
         nombreCompleto: data?.athleteName || nombreCompleto,
-        cedula: data?.athleteCedula || cedula
+        cedula: data?.athleteCedula || cedula,
+        fichaCompleta: Boolean(data?.fichaCompleta)
       }
     };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { saved: false, error: code };
+  }
+}
+
+/**
+ * Guarda la ficha integral del atleta enviada desde https://www.energyboxvzla.com/registro.
+ */
+export async function saveFullAthleteProfileInSupabase(
+  athleteData,
+  {
+    supabaseUrl = process.env.SUPABASE_URL,
+    supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+    fetchImpl = globalThis.fetch
+  } = {}
+) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+
+  if (!baseOrigin || !rawKey) {
+    return { saved: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+
+  try {
+    const response = await fetchImpl(
+      `${baseOrigin}/rest/v1/rpc/register_athlete_full_profile`,
+      {
+        method: 'POST',
+        headers: buildSupabaseHeaders(rawKey),
+        body: JSON.stringify({
+          p_telefono: athleteData.telefono,
+          p_nombre_completo: athleteData.nombreCompleto,
+          p_cedula: athleteData.cedula,
+          p_fecha_nacimiento: athleteData.fechaNacimiento,
+          p_es_menor_edad: Boolean(athleteData.esMenorEdad),
+          p_sector_residencia: athleteData.sectorResidencia,
+          p_instagram_handle: athleteData.instagramHandle || '',
+          p_turno_habitual: athleteData.turnoHabitual,
+          p_experiencia_previa: athleteData.experienciaPrevia,
+          p_emergencia_nombre: athleteData.emergenciaNombre,
+          p_emergencia_parentesco: athleteData.emergenciaParentesco,
+          p_emergencia_telefono: athleteData.emergenciaTelefono,
+          p_tiene_condicion_salud: Boolean(athleteData.tieneCondicionSalud),
+          p_detalle_condicion_salud: athleteData.detalleCondicionSalud || ''
+        }),
+        signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+      }
+    );
+
+    if (!response.ok) {
+      return { saved: false, error: `SUPABASE_REGISTER_HTTP_${response.status}` };
+    }
+
+    return { saved: true };
   } catch (err) {
     const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
     return { saved: false, error: code };
