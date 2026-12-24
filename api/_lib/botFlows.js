@@ -746,6 +746,71 @@ export function buildPaymentProofReceivedMessage(
 }
 
 /**
+ * Mensaje automático enviado al atleta por WhatsApp (+58 414-9147288) cuando
+ * administración aprueba el pago desde Telegram (Canal 1).
+ */
+export function buildPaymentApprovedWhatsAppMessage(
+  to,
+  { athleteName = '', cedula = '', planCode = '', paymentId = null, now = new Date() } = {}
+) {
+  const firstName = sanitizeProfileFirstName(athleteName) || 'Atleta';
+  const plan = PLAN_CATALOG[planCode];
+  const planLine = plan
+    ? `• *Plan activo:* ${plan.label} (Ref $${plan.usdRef})\n`
+    : `• *Plan:* Membresía Energy Box activa\n`;
+  const idLine = cedula ? `• *Cédula:* ${cedula}\n` : '';
+  const refLine = paymentId ? `• *Recibo interno:* #${paymentId}\n` : '';
+  const seasonalLine = isChristmasBreakActive(now)
+    ? `\n🎄 *Vigencia de Reapertura:* Tu membresía inicia a partir del *Lunes 5 de enero* (regreso de nuestra pausa navideña).\n`
+    : '';
+
+  const body =
+    `✅ *¡Pago verificado en banco, ${firstName}!* 🙌🔥\n\n` +
+    `Confirmamos exitosamente tu operación en *Energy Box*:\n` +
+    `• *Atleta:* ${athleteName || firstName}\n` +
+    idLine +
+    planLine +
+    refLine +
+    seasonalLine +
+    `\n¡Todo listo para entrenar con todo en Las Clavellinas! 💪⚡\n\n` +
+    `_(Escribe *menú* aquí cuando desees consultar horarios o información)._`;
+
+  return {
+    replyKind: 'payment_approved_notification',
+    interactive: null,
+    textFallback: createPlainTextPayload(to, body, false)
+  };
+}
+
+/**
+ * Mensaje cordial enviado al atleta cuando administración marca un comprobante como
+ * no validado en banco o ilegible, invitándolo a reenviar una captura clara.
+ */
+export function buildPaymentRejectedWhatsAppMessage(
+  to,
+  { athleteName = '', planCode = '' } = {}
+) {
+  const firstName = sanitizeProfileFirstName(athleteName) || '';
+  const namePart = firstName ? `, ${firstName}` : '';
+  const plan = PLAN_CATALOG[planCode];
+  const planName = plan ? ` del *${plan.label}*` : '';
+  const adminLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    'Hola Energy Box! Quiero revisar el comprobante de pago que envié al asistente'
+  )}`;
+
+  const body =
+    `Hola${namePart} 👋 Revisamos tu soporte de pago${planName} en *Energy Box*, pero aún no logramos visualizar la operación en banco o los datos de la imagen no se distinguen con claridad.\n\n` +
+    `📸 Por favor verifica tu comprobante y *envíanos una captura nítida aquí mismo* para validarlo de nuevo, o escríbenos directo a administración:\n` +
+    `👉 ${adminLink}`;
+
+  return {
+    replyKind: 'payment_rejected_notification',
+    interactive: null,
+    textFallback: createPlainTextPayload(to, body, false)
+  };
+}
+
+/**
  * Embudo Micro-Compromiso (Paso 1): Selector Táctil de Turno (Mañana vs Tarde/Noche)
  */
 export function buildClaseGratisBodyText(firstName = '', options = {}) {

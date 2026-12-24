@@ -260,17 +260,13 @@ export async function sendCoachTelegramPaymentAlert({
     ? `Hola ${firstName}! Confirmamos tu pago en Energy Box 💪 ¡Tu plan ya quedó activo, nos vemos para entrenar!`
     : `Hola! Confirmamos tu pago en Energy Box 💪 ¡Tu plan ya quedó activo, nos vemos para entrenar!`;
 
-  const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(confirmGreeting)}`;
-  const replyMarkup = {
-    inline_keyboard: [
-      [
-        {
-          text: `✅ Confirmar pago a ${shortName}`,
-          url: waUrl
-        }
-      ]
-    ]
-  };
+  const replyMarkup = buildTelegramPaymentInlineKeyboard({
+    paymentId,
+    cleanPhone,
+    shortName,
+    customWaMessage: confirmGreeting,
+    mode: 'pending'
+  });
 
   const formattedCaption = captionLines.join('\n').slice(0, 1020);
 
@@ -425,5 +421,196 @@ export async function sendCoachTelegramRegistrationAlert(
   } catch (err) {
     const code = err?.name === 'TimeoutError' ? 'TELEGRAM_TIMEOUT' : 'TELEGRAM_NETWORK_ERROR';
     return { alerted: false, error: code };
+  }
+}
+
+/**
+ * Construye el teclado inline para las tarjetas de pago en Telegram (Canal 1):
+ * - Si hay `paymentId`: Fila 1 con botones callback (`pay:ok:<id>` y `pay:ask_no:<id>`)
+ *   y Fila 2 con enlace directo al WhatsApp del atleta como respaldo.
+ * - `confirm_reject`: Fila 1 de seguridad anti-dedazo (`pay:no:<id>` y `pay:back:<id>`).
+ * - `resolved`: Retira botones de decisión y deja únicamente el botón de WhatsApp.
+ */
+export function buildTelegramPaymentInlineKeyboard({
+  paymentId = null,
+  cleanPhone = '',
+  shortName = 'Atleta',
+  customWaMessage = '',
+  existingUrlRow = null,
+  mode = 'pending'
+}) {
+  const numericId = Number(paymentId);
+  const hasValidId = Number.isInteger(numericId) && numericId > 0;
+
+  let waRow = existingUrlRow;
+  if (!waRow && cleanPhone) {
+    const textMsg =
+      customWaMessage ||
+      `Hola ${shortName}! Te escribimos de administración de Energy Box 💪`;
+    const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textMsg)}`;
+    waRow = [
+      {
+        text: hasValidId
+          ? `💬 Abrir WhatsApp de ${shortName}`
+          : `✅ Confirmar pago a ${shortName}`,
+        url: waUrl
+      }
+    ];
+  }
+
+  const rows = [];
+  if (hasValidId && mode === 'pending') {
+    rows.push([
+      { text: '✅ Aprobar Pago', callback_data: `pay:ok:${numericId}` },
+      { text: '❌ No validado', callback_data: `pay:ask_no:${numericId}` }
+    ]);
+  } else if (hasValidId && mode === 'confirm_reject') {
+    rows.push([
+      { text: '⚠️ Confirmar Rechazo', callback_data: `pay:no:${numericId}` },
+      { text: '↩️ Cancelar', callback_data: `pay:back:${numericId}` }
+    ]);
+  }
+
+  if (Array.isArray(waRow) && waRow.length > 0) {
+    rows.push(waRow);
+  }
+
+  return { inline_keyboard: rows };
+}
+
+/**
+ * Responde inmediatamente al callback_query de Telegram para quitar el spinner del botón.
+ */
+export async function answerTelegramCallbackQuery({
+  callbackQueryId,
+  text = '',
+  showAlert = false,
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  fetchImpl = globalThis.fetch
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  if (!cleanToken || !callbackQueryId) return { ok: false };
+
+  try {
+    const res = await fetchImpl(
+      `https://api.telegram.org/bot${cleanToken}/answerCallbackQuery`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          callback_query_id: String(callbackQueryId),
+          text: String(text || '').slice(0, 190),
+          show_alert: Boolean(showAlert)
+        }),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+      }
+    );
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Actualiza únicamente los botones inline de un mensaje de Telegram (sin tocar foto ni texto).
+ */
+export async function editTelegramMessageButtons({
+  chatId,
+  messageId,
+  replyMarkup,
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  fetchImpl = globalThis.fetch
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  if (!cleanToken || !chatId || !messageId) return { ok: false };
+
+  try {
+    const res = await fetchImpl(
+      `https://api.telegram.org/bot${cleanToken}/editMessageReplyMarkup`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          message_id: messageId,
+          reply_markup: replyMarkup
+        }),
+        signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+      }
+    );
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Edita la tarjeta del comprobante en Telegram tras aprobar o rechazar el pago,
+ * agregando el sello de auditoría y retirando los botones de decisión para evitar doble toque.
+ */
+export async function editTelegramPaymentResolutionCard({
+  chatId,
+  messageId,
+  isMediaMessage = true,
+  originalPlainText = '',
+  approved = true,
+  waSent = false,
+  cleanPhone = '',
+  shortName = 'Atleta',
+  manualWaText = '',
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  fetchImpl = globalThis.fetch,
+  now = new Date()
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  if (!cleanToken || !chatId || !messageId) return { ok: false };
+
+  const vetTime = formatVenezuelaTimestamp(now);
+  const statusLine = approved
+    ? `✅ <b>ESTADO: APROBADO EN BANCO</b> (${escapeTelegramHtml(vetTime)})`
+    : `❌ <b>ESTADO: NO VALIDADO</b> (${escapeTelegramHtml(vetTime)})`;
+  const deliveryLine = waSent
+    ? `📲 <b>WhatsApp:</b> Notificación enviada automáticamente al atleta`
+    : `⚠️ <b>WhatsApp (+24h):</b> Toca el botón abajo para avisarle manualmente`;
+
+  const baseEscaped = escapeTelegramHtml(originalPlainText).slice(0, 820);
+  const updatedHtml = `${baseEscaped}\n\n${statusLine}\n${deliveryLine}`.slice(0, 1020);
+
+  const replyMarkup = buildTelegramPaymentInlineKeyboard({
+    paymentId: null,
+    cleanPhone,
+    shortName,
+    customWaMessage: manualWaText,
+    mode: 'resolved'
+  });
+
+  const endpoint = isMediaMessage ? 'editMessageCaption' : 'editMessageText';
+  const payload = isMediaMessage
+    ? {
+        chat_id: chatId,
+        message_id: messageId,
+        caption: updatedHtml,
+        parse_mode: 'HTML',
+        reply_markup: replyMarkup
+      }
+    : {
+        chat_id: chatId,
+        message_id: messageId,
+        text: updatedHtml,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        reply_markup: replyMarkup
+      };
+
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${cleanToken}/${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+    });
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
   }
 }

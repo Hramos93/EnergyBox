@@ -251,3 +251,68 @@ export async function registerPaymentInSupabase({
     return { saved: false, error: code };
   }
 }
+
+/**
+ * Resuelve un pago desde Canal 1 (Telegram) cambiándolo de `pendiente` a
+ * `verificado_en_banco` o `rechazado` de manera atómica e idempotente.
+ */
+export async function resolvePaymentInSupabase({
+  paymentId,
+  newStatus,
+  actor = 'telegram_admin',
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+  const numericId = Number(paymentId);
+
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    return { resolved: false, error: 'INVALID_PAYMENT_ID' };
+  }
+  if (newStatus !== 'verificado_en_banco' && newStatus !== 'rechazado') {
+    return { resolved: false, error: 'INVALID_PAYMENT_STATUS' };
+  }
+  if (!baseOrigin || !rawKey) {
+    return { resolved: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+
+  try {
+    const response = await fetchImpl(`${baseOrigin}/rest/v1/rpc/resolve_whatsapp_payment`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders(rawKey),
+      body: JSON.stringify({
+        p_payment_id: numericId,
+        p_new_status: newStatus,
+        p_actor: String(actor || 'telegram_admin').trim().slice(0, 40)
+      }),
+      signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+    });
+
+    if (!response.ok) {
+      return { resolved: false, error: `SUPABASE_RESOLVE_HTTP_${response.status}` };
+    }
+
+    const data = await response.json();
+    if (!data?.found) {
+      return { resolved: false, notFound: true, error: 'PAYMENT_NOT_FOUND' };
+    }
+
+    return {
+      resolved: true,
+      alreadyResolved: Boolean(data.alreadyResolved),
+      paymentId: data.paymentId,
+      currentStatus: data.currentStatus,
+      telefono: data.telefono || '',
+      nombreCompleto: data.nombreCompleto || '',
+      cedula: data.cedula || '',
+      plan: data.plan || 'por_confirmar',
+      montoRefUsd: Number(data.montoRefUsd || 0),
+      fechaResolucionVet: data.fechaResolucionVet || ''
+    };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { resolved: false, error: code };
+  }
+}
