@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   validarAtleta,
   registrarDupla,
@@ -14,7 +14,7 @@ export default function CompetenciaRegistro() {
   const [atleta1, setAtleta1] = useState(null);
   
   const [cedula2, setCedula2] = useState('');
-  const [atleta2, setAtleta2] = useState(null);
+  const [_atleta2, setAtleta2] = useState(null);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -39,7 +39,7 @@ export default function CompetenciaRegistro() {
 
   // Sanitizador de entrada: solo caracteres válidos para cédula
   const handleCedulaChange = (setter) => (e) => {
-    const clean = e.target.value.replace(/[^0-9vVeE\.\-\s]/g, '').slice(0, 14);
+    const clean = e.target.value.replace(/[^0-9vVeE.\-\s]/g, '').slice(0, 14);
     setter(clean);
   };
 

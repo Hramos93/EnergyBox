@@ -14,7 +14,7 @@ const WEBHOOK_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE
  */
 export function normalizarCedula(cedula) {
   if (!cedula) return '';
-  return String(cedula).replace(/[\s\.\-_]/g, '').toUpperCase();
+  return String(cedula).replace(/[\s.\-_]/g, '').toUpperCase();
 }
 
 /**

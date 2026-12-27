@@ -1,0 +1,91 @@
+name: Energy Box Quality & Security Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, Serverless Syntax, Security Scan & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint (React + Serverless API + Public JS)
+        run: npm run lint
+
+      - name: Validate Serverless API ESM syntax
+        run: |
+          for file in $(find api -name "*.js"); do
+            node --check "$file"
+          done
+
+      - name: Security static check (secrets, unsafe links & eval)
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            const walk = (dir, exts) => {
+              if (!fs.existsSync(dir)) return [];
+              const out = [];
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) out.push(...walk(full, exts));
+                else if (exts.includes(path.extname(ent.name))) out.push(full);
+              }
+              return out;
+            };
+            const files = [
+              "index.html",
+              "vercel.json",
+              ...walk("src", [".js", ".jsx", ".css"]),
+              ...walk("api", [".js"]),
+              ...walk("public", [".html", ".js", ".css"])
+            ].filter((f) => fs.existsSync(f));
+            const secretPatterns = [
+              /\bsb_secret_[A-Za-z0-9_-]{16,}/,
+              /\beyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/,
+              /\b\d{8,11}:AA[A-Za-z0-9_-]{30,}\b/,
+              /\bEAA[A-Za-z0-9]{40,}\b/,
+              /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/
+            ];
+            for (const file of files) {
+              const txt = fs.readFileSync(file, "utf-8");
+              for (const pat of secretPatterns) {
+                if (pat.test(txt)) {
+                  console.error(`Secret pattern matched in ${file}: ${pat}`);
+                  process.exit(1);
+                }
+              }
+              if (file.endsWith(".html") || file.endsWith(".jsx")) {
+                const blanks = txt.match(/<a\b[^>]*\btarget=["\x27]_blank["\x27][^>]*>/gi) || [];
+                for (const tag of blanks) {
+                  if (!/\brel=["\x27][^"\x27]*\bnoopener\b/i.test(tag)) {
+                    console.error(`Missing rel="noopener" on target="_blank" in ${file}: ${tag}`);
+                    process.exit(1);
+                  }
+                }
+              }
+            }
+            console.log(`Security static check passed across ${files.length} files.`);
+          '
+
+      - name: Build production bundle (Vite)
+        run: npm run build

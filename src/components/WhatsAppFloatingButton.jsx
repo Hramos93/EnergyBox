@@ -1,4 +1,3 @@
-import React from 'react';
 import { trackWhatsAppLead } from '../services/analytics';
 
 /**
