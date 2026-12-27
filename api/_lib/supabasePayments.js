@@ -8,6 +8,7 @@
  */
 
 import crypto from 'node:crypto';
+import { normalizeVenezuelanPhone } from './athleteProfile.js';
 import { buildSupabaseHeaders, validateSupabaseOrigin } from './supabaseLeads.js';
 
 const SUPABASE_PAYMENTS_TIMEOUT_MS = 4500;
@@ -373,5 +374,83 @@ export async function resolvePaymentInSupabase({
   } catch (err) {
     const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
     return { resolved: false, error: code };
+  }
+}
+
+/**
+ * Extiende la fecha de vencimiento del plan de un atleta por reposo o lesión médica (Freeze),
+ * invocable exclusivamente desde el Telegram privado del propietario (/pausa).
+ */
+export async function applyMedicalFreezeInSupabase({
+  identificador,
+  dias,
+  motivo = 'Reposo médico',
+  actor = 'telegram_admin',
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+  const numericDays = Number(dias);
+
+  if (!Number.isInteger(numericDays) || numericDays < 1 || numericDays > 90) {
+    return { ok: false, error: 'INVALID_FREEZE_DAYS' };
+  }
+  if (!baseOrigin || !rawKey) {
+    return { ok: false, error: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+
+  const rawId = String(identificador || '').trim();
+  const digitsOnly = rawId.replace(/\D/g, '');
+  if (digitsOnly.length < 5) {
+    return { ok: false, error: 'INVALID_IDENTIFIER' };
+  }
+
+  // Si parece un celular venezolano (10–13 dígitos empezando en 04/4/58), normalizar a 584...
+  const maybePhone =
+    digitsOnly.length >= 10 ? normalizeVenezuelanPhone(rawId) : '';
+  const normalizedIdentifier = maybePhone || digitsOnly;
+
+  try {
+    const response = await fetchImpl(
+      `${baseOrigin}/rest/v1/rpc/apply_athlete_medical_freeze`,
+      {
+        method: 'POST',
+        headers: buildSupabaseHeaders(rawKey),
+        body: JSON.stringify({
+          p_identificador: normalizedIdentifier,
+          p_dias: numericDays,
+          p_motivo: String(motivo || 'Reposo médico').trim().slice(0, 140),
+          p_actor: String(actor || 'telegram_admin').trim().slice(0, 40)
+        }),
+        signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+      }
+    );
+
+    if (!response.ok) {
+      return { ok: false, error: `SUPABASE_FREEZE_HTTP_${response.status}` };
+    }
+
+    const data = await response.json();
+    if (!data?.found) {
+      return { ok: true, found: false };
+    }
+
+    return {
+      ok: true,
+      found: true,
+      telefono: String(data.telefono || ''),
+      nombreCompleto: String(data.nombreCompleto || ''),
+      cedula: String(data.cedula || ''),
+      clasesRestantes: Number(data.clasesRestantes || 0),
+      fechaAnterior: String(data.fechaAnterior || ''),
+      fechaNueva: String(data.fechaNueva || ''),
+      diasExtendidos: Number(data.diasExtendidos || numericDays),
+      motivo: String(data.motivo || motivo)
+    };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { ok: false, error: code };
   }
 }

@@ -1,6 +1,8 @@
 import {
   buildPaymentApprovedWhatsAppMessage,
   buildPaymentRejectedWhatsAppMessage,
+  createPlainTextPayload,
+  formatIsoDateLatam,
   sanitizeProfileFirstName
 } from '../_lib/botFlows.js';
 import {
@@ -10,17 +12,58 @@ import {
   timingSafeCompare
 } from '../_lib/httpSecurity.js';
 import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
-import { resolvePaymentInSupabase } from '../_lib/supabasePayments.js';
+import {
+  applyMedicalFreezeInSupabase,
+  resolvePaymentInSupabase
+} from '../_lib/supabasePayments.js';
 import {
   answerTelegramCallbackQuery,
   buildTelegramPaymentInlineKeyboard,
   editTelegramMessageButtons,
   editTelegramPaymentResolutionCard,
-  extractMoraContextFromCaption
+  escapeTelegramHtml,
+  extractMoraContextFromCaption,
+  sendTelegramAdminTextReply
 } from '../_lib/telegramAlerts.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const CALLBACK_REGEX = /^pay:(ok|ok_full|ask_no|no|back):(\d{1,12})$/;
+
+/**
+ * Parsea comandos administrativos `/pausa` o `/freeze` enviados por el dueño en Telegram:
+ * Formato: `/pausa <cédula o teléfono> <días 1-90> [motivo opcional]`
+ */
+export function parseTelegramFreezeCommand(rawText = '') {
+  const trimmed = String(rawText || '').trim();
+  const cmdMatch = trimmed.match(/^\/(?:pausa|freeze)(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?$/i);
+  if (!cmdMatch) {
+    return { isFreezeCommand: false };
+  }
+
+  const rest = String(cmdMatch[1] || '').trim();
+  if (!rest || /^(?:ayuda|help|\?)$/i.test(rest)) {
+    return { isFreezeCommand: true, needHelp: true };
+  }
+
+  const tokens = rest.split(/\s+/);
+  if (tokens.length < 2) {
+    return { isFreezeCommand: true, invalidArgs: true };
+  }
+
+  const identificador = tokens[0];
+  const dias = Number(tokens[1]);
+  if (!Number.isInteger(dias) || dias < 1 || dias > 90) {
+    return { isFreezeCommand: true, invalidArgs: true };
+  }
+
+  const motivo = tokens.slice(2).join(' ').trim() || 'Reposo médico';
+  return {
+    isFreezeCommand: true,
+    identificador,
+    dias,
+    motivo
+  };
+}
 
 function extractExistingUrlRow(message) {
   const keyboard = message?.reply_markup?.inline_keyboard;
@@ -71,13 +114,149 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { ok: false, error: 'Invalid JSON' });
   }
 
+  const authorizedChatId = String(process.env.TELEGRAM_CHAT_ID || '').trim();
+
+  // -------------------------------------------------------------------------
+  // A) Comando administrativo en texto: /pausa <cédula o teléfono> <días> [motivo]
+  //    Exclusivo para el chat privado autorizado del dueño (TELEGRAM_CHAT_ID)
+  // -------------------------------------------------------------------------
+  const textMsg = update?.message;
+  if (!update?.callback_query && textMsg && typeof textMsg.text === 'string') {
+    const freezeCmd = parseTelegramFreezeCommand(textMsg.text);
+    if (!freezeCmd.isFreezeCommand) {
+      return sendJson(res, 200, { ok: true, ignored: true });
+    }
+
+    const msgChatId = String(textMsg.chat?.id ?? '').trim();
+    if (!authorizedChatId || msgChatId !== authorizedChatId) {
+      console.warn('[Telegram Webhook] Intento de comando /pausa desde chat_id no autorizado.');
+      return sendJson(res, 200, { ok: true, unauthorizedChat: true });
+    }
+
+    if (freezeCmd.needHelp || freezeCmd.invalidArgs) {
+      const helpHtml = [
+        `<b>🩺 Pausa por Reposo o Lesión Médica — Energy Box</b>`,
+        ``,
+        `Usa el comando con este formato (entre 1 y 90 días):`,
+        `<code>/pausa &lt;cédula o teléfono&gt; &lt;días&gt; &lt;motivo&gt;</code>`,
+        ``,
+        `<b>Ejemplo:</b>`,
+        `<code>/pausa 28006232 10 Reposo médico esguince</code>`
+      ].join('\n');
+      await sendTelegramAdminTextReply({ chatId: msgChatId, htmlText: helpHtml });
+      return sendJson(res, 200, { ok: true, step: 'freeze_help' });
+    }
+
+    const freezeRes = await applyMedicalFreezeInSupabase({
+      identificador: freezeCmd.identificador,
+      dias: freezeCmd.dias,
+      motivo: freezeCmd.motivo,
+      actor: 'telegram_admin'
+    });
+
+    if (!freezeRes.ok) {
+      await sendTelegramAdminTextReply({
+        chatId: msgChatId,
+        htmlText:
+          '⚠️ Error conectando con Supabase. Verifica haber ejecutado la última actualización de <code>supabase_leads_whatsapp.sql</code>.'
+      });
+      return sendJson(res, 200, { ok: false, error: freezeRes.error });
+    }
+
+    if (!freezeRes.found) {
+      await sendTelegramAdminTextReply({
+        chatId: msgChatId,
+        htmlText: `⚠️ No encontramos ningún atleta registrado con el identificador <b>${escapeTelegramHtml(
+          freezeCmd.identificador
+        )}</b>.`
+      });
+      return sendJson(res, 200, { ok: true, found: false });
+    }
+
+    const shortName = sanitizeProfileFirstName(freezeRes.nombreCompleto) || 'Atleta';
+    const prevHuman = formatIsoDateLatam(freezeRes.fechaAnterior) || 'Sin fecha previa';
+    const newHuman = formatIsoDateLatam(freezeRes.fechaNueva);
+
+    const athleteFreezeBody =
+      `🩺 *Constancia de Pausa Médica — Energy Box*\n\n` +
+      `Hola *${shortName}*, aprobamos la pausa de tu plan por *${freezeRes.motivo}*:\n` +
+      `• *Clases resguardadas:* ${freezeRes.clasesRestantes} ${
+        freezeRes.clasesRestantes === 1 ? 'clase disponible' : 'clases disponibles'
+      }\n` +
+      `• *Extensión aplicada:* +${freezeRes.diasExtendidos} días\n` +
+      `• *Nueva vigencia hasta:* *${newHuman}*\n\n` +
+      `¡Recupérate muy pronto! Te esperamos de vuelta en Las Clavellinas cuando tengas tu alta médica 💪`;
+
+    let waFreezeSent = false;
+    const hasGraphCredentials = Boolean(
+      process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID
+    );
+    if (hasGraphCredentials && freezeRes.telefono) {
+      try {
+        const sendRes = await sendResolvedBotReply({
+          replyPlan: {
+            replyKind: 'medical_freeze_notification',
+            interactive: null,
+            textFallback: createPlainTextPayload(freezeRes.telefono, athleteFreezeBody, false)
+          }
+        });
+        waFreezeSent = Boolean(sendRes.sent);
+      } catch {
+        waFreezeSent = false;
+      }
+    }
+
+    const inlineButtons = [];
+    if (freezeRes.telefono) {
+      inlineButtons.push([
+        {
+          text: waFreezeSent
+            ? `💬 Abrir WhatsApp de ${shortName}`
+            : `📲 Enviar constancia a ${shortName} en WhatsApp`,
+          url: `https://wa.me/${freezeRes.telefono}?text=${encodeURIComponent(athleteFreezeBody)}`
+        }
+      ]);
+    }
+
+    const confirmHtml = [
+      `<b>🩺 PAUSA MÉDICA APLICADA — ENERGY BOX</b>`,
+      ``,
+      `👤 <b>Atleta:</b> ${escapeTelegramHtml(freezeRes.nombreCompleto)} (${escapeTelegramHtml(
+        freezeRes.cedula
+      )})`,
+      `🎟️ <b>Clases resguardadas:</b> ${freezeRes.clasesRestantes}`,
+      `📅 <b>Vigencia anterior:</b> ${escapeTelegramHtml(prevHuman)}`,
+      `✅ <b>Nueva vigencia:</b> <b>${escapeTelegramHtml(newHuman)}</b> (+${
+        freezeRes.diasExtendidos
+      } días)`,
+      `📝 <b>Motivo:</b> ${escapeTelegramHtml(freezeRes.motivo)}`,
+      waFreezeSent
+        ? `📲 <b>WhatsApp:</b> Constancia enviada automáticamente al atleta`
+        : `ℹ️ <b>WhatsApp:</b> Toca el botón abajo para enviarle la constancia`
+    ].join('\n');
+
+    await sendTelegramAdminTextReply({
+      chatId: msgChatId,
+      htmlText: confirmHtml,
+      inlineButtons
+    });
+
+    return sendJson(res, 200, {
+      ok: true,
+      freezeApplied: true,
+      diasExtendidos: freezeRes.diasExtendidos,
+      waSent: waFreezeSent
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // B) Botones interactivos de pagos (callback_query)
+  // -------------------------------------------------------------------------
   const cq = update?.callback_query;
   if (!cq) {
-    // Otros eventos de Telegram (mensajes normales en el chat) se responden 200 sin acción
     return sendJson(res, 200, { ok: true, ignored: true });
   }
 
-  const authorizedChatId = String(process.env.TELEGRAM_CHAT_ID || '').trim();
   const incomingChatId = String(cq.message?.chat?.id ?? '').trim();
 
   if (!authorizedChatId || incomingChatId !== authorizedChatId) {

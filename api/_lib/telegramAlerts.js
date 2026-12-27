@@ -827,3 +827,115 @@ export async function sendCoachSecurityAlertTelegram({
     return { alerted: false };
   }
 }
+
+/**
+ * Alerta inmediata de cierre comercial cuando Rosdelys o Alexander registran en /asistencia
+ * que un prospecto asistió físicamente hoy a su 1.ª Clase Gratis / Visitante.
+ */
+export async function sendTrialVisitorTelegramAlert({
+  entrenador,
+  fecha,
+  turno,
+  visitorName,
+  telefono = '',
+  notaCoach = '',
+  matchedLead = false,
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  chatId = process.env.TELEGRAM_CHAT_ID,
+  fetchImpl = globalThis.fetch,
+  now = new Date()
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  const cleanChatId = typeof chatId === 'string' ? chatId.trim() : '';
+  if (!cleanToken || !cleanChatId) return { alerted: false };
+
+  const cleanPhone = String(telefono || '').replace(/\D/g, '');
+  const shortName = String(visitorName || 'Visitante').trim().split(/\s+/)[0] || 'Visitante';
+
+  const lines = [
+    `<b>🔥 CLASE GRATIS ASISTIDA — ENERGY BOX</b>`,
+    ``,
+    `👤 <b>Visitante:</b> ${escapeTelegramHtml(visitorName)}`,
+    `🏋️ <b>Coach:</b> ${escapeTelegramHtml(entrenador)}`,
+    `🕒 <b>Turno:</b> ${escapeTelegramHtml(turno)} · <b>Fecha:</b> ${escapeTelegramHtml(fecha)}`
+  ];
+
+  if (cleanPhone) {
+    const matchTag = matchedLead ? ' (vinculado con lead de WhatsApp)' : '';
+    lines.push(`📱 <b>WhatsApp:</b> +${escapeTelegramHtml(cleanPhone)}${escapeTelegramHtml(matchTag)}`);
+  }
+  if (notaCoach) {
+    lines.push(`📝 <b>Nota del Coach:</b> "${escapeTelegramHtml(notaCoach)}"`);
+  }
+  lines.push(`⏱️ <b>Registro (VET):</b> ${escapeTelegramHtml(formatVenezuelaTimestamp(now))}`);
+
+  const payload = {
+    chat_id: cleanChatId,
+    text: lines.join('\n'),
+    parse_mode: 'HTML',
+    disable_web_page_preview: true
+  };
+
+  if (cleanPhone) {
+    const closeMsg = `¡Hola ${shortName}! Qué brutal tenerte hoy entrenando en tu 1ra clase en Energy Box 💪🔥 ¿Cómo te sentiste? Si quieres activar tu plan de clases a tasa BCV para seguir viniendo, avísame por aquí 🙌`;
+    payload.reply_markup = {
+      inline_keyboard: [
+        [
+          {
+            text: `🔥 Cerrar inscripción de ${shortName} en WhatsApp`,
+            url: `https://wa.me/${cleanPhone}?text=${encodeURIComponent(closeMsg)}`
+          }
+        ]
+      ]
+    };
+  }
+
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+    });
+    return { alerted: res.ok };
+  } catch {
+    return { alerted: false };
+  }
+}
+
+/**
+ * Envía una respuesta HTML administrativa al chat autorizado del dueño en Telegram (ej. /pausa).
+ */
+export async function sendTelegramAdminTextReply({
+  chatId = process.env.TELEGRAM_CHAT_ID,
+  htmlText,
+  inlineButtons = [],
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  fetchImpl = globalThis.fetch
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  const cleanChatId = String(chatId || '').trim();
+  if (!cleanToken || !cleanChatId || !htmlText) return { ok: false };
+
+  const payload = {
+    chat_id: cleanChatId,
+    text: String(htmlText).slice(0, 3900),
+    parse_mode: 'HTML',
+    disable_web_page_preview: true
+  };
+  if (Array.isArray(inlineButtons) && inlineButtons.length > 0) {
+    payload.reply_markup = { inline_keyboard: inlineButtons };
+  }
+
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+    });
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
+  }
+}

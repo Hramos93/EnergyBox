@@ -7,6 +7,7 @@ import {
   listAthletesForAttendance,
   parseSessionCookieFromRequest,
   recordAttendanceBatchInSupabase,
+  recordTrialVisitorInSupabase,
   validateAttendanceDateWindow,
   verifyCoachCredentials,
   verifyCoachSessionToken
@@ -23,7 +24,8 @@ import {
 } from './_lib/httpSecurity.js';
 import {
   sendCoachAttendanceTelegramReport,
-  sendCoachSecurityAlertTelegram
+  sendCoachSecurityAlertTelegram,
+  sendTrialVisitorTelegramAlert
 } from './_lib/telegramAlerts.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -266,6 +268,71 @@ export default async function handler(req, res) {
         coach: session.coach,
         recordedCount: batchRes.recordedCount,
         alreadyMarkedCount: batchRes.alreadyMarkedCount
+      });
+    }
+
+    // D) Registrar Visitante / 1.ª Clase Gratis (requiere cookie de sesión válida, 0 fuga de teléfono)
+    if (action === 'record_visitor') {
+      const rawCookie = parseSessionCookieFromRequest(req);
+      const session = verifyCoachSessionToken(rawCookie, signingSecret);
+      if (!session) {
+        return sendJson(res, 401, {
+          ok: false,
+          message: 'Tu sesión expiró. Vuelve a ingresar tu clave.'
+        });
+      }
+
+      const dateCheck = validateAttendanceDateWindow(body?.fecha);
+      if (!dateCheck.valid) {
+        return sendJson(res, 400, { ok: false, message: dateCheck.error });
+      }
+
+      const turno = String(body?.turno || '').trim();
+      if (!VALID_ATTENDANCE_SHIFTS.includes(turno)) {
+        return sendJson(res, 400, { ok: false, message: 'Selecciona un turno válido.' });
+      }
+
+      const visRes = await recordTrialVisitorInSupabase({
+        nombreCompleto: body?.nombreCompleto,
+        telefono: body?.telefono,
+        notaCoach: body?.notaCoach,
+        fecha: dateCheck.fecha,
+        turno,
+        entrenador: session.coach
+      });
+
+      if (!visRes.ok) {
+        const errMsg =
+          visRes.error === 'INVALID_VISITOR_NAME'
+            ? 'Escribe el nombre y apellido del visitante.'
+            : visRes.error === 'INVALID_VISITOR_PHONE'
+              ? 'El WhatsApp opcional no tiene un formato válido (ej. 0414-1234567).'
+              : 'No se pudo registrar al visitante en este momento.';
+        return sendJson(res, 400, { ok: false, message: errMsg });
+      }
+
+      if (
+        visRes.recorded &&
+        process.env.TELEGRAM_BOT_TOKEN &&
+        process.env.TELEGRAM_CHAT_ID
+      ) {
+        await sendTrialVisitorTelegramAlert({
+          entrenador: session.coach,
+          fecha: dateCheck.fecha,
+          turno,
+          visitorName: visRes.visitorName,
+          telefono: visRes.telefono,
+          notaCoach: visRes.notaCoach,
+          matchedLead: visRes.matchedLead
+        });
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        coach: session.coach,
+        recorded: visRes.recorded,
+        duplicate: visRes.duplicate,
+        visitorName: visRes.visitorName
       });
     }
 

@@ -58,12 +58,12 @@ export const DISCIPLINAS = [
 
 export const COACHES_PILARES = [
   {
-    id: 'coaches',
-    icon: '🏋️‍♂️',
-    title: 'Coaches Dedicados',
-    role: 'Técnica & Metodología',
+    id: 'coach-rosdelys',
+    icon: '🏋️‍♀️',
+    title: 'Coach Rosdelys',
+    role: 'Atleta & Formación CrossFit',
     description:
-      'Especialistas en levantamiento olímpico y gimnasia funcional. Adaptamos las cargas y movimientos para que entrenes con 0% riesgo y 100% efectividad.',
+      'Atleta CrossFit con años de experiencia y práctica constante. Destaca por sus excelentes principios de entrenamiento y formación técnica para adaptar cada clase a tu nivel.',
     pill: '✓ Escalabilidad Total',
     featured: false
   },
@@ -78,13 +78,13 @@ export const COACHES_PILARES = [
     featured: true
   },
   {
-    id: 'salud',
-    icon: '🛡️',
-    title: 'Salud Articular Primero',
-    role: 'Prevención de Lesiones',
+    id: 'coach-alexander',
+    icon: '🏋️‍♂️',
+    title: 'Coach Alexander',
+    role: 'Especialista en Fuerza & Gimnasia',
     description:
-      'Priorizamos la biomecánica correcta antes de la intensidad. Queremos que desarrolles fuerza y salud sostenible a lo largo de los años.',
-    pill: '✓ Supervisión en Cada Rep',
+      'Especialista en entrenamiento de Fuerza y Gimnasia funcional, practicante de artes marciales. Prioriza la seguridad, prevención de lesiones y el fortalecimiento real.',
+    pill: '✓ Salud Articular & Fuerza',
     featured: false
   }
 ];

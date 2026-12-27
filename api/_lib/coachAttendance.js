@@ -12,7 +12,12 @@
  */
 
 import crypto from 'node:crypto';
-import { getVenezuelaDateString } from './botFlows.js';
+import { normalizeVenezuelanPhone } from './athleteProfile.js';
+import {
+  getVenezuelaDateString,
+  sanitizeCustomerMessageText,
+  sanitizeProfileFullName
+} from './botFlows.js';
 import { buildSupabaseHeaders, validateSupabaseOrigin } from './supabaseLeads.js';
 
 export const VALID_COACHES = ['Rosdelys', 'Alexander'];
@@ -286,6 +291,88 @@ export async function recordAttendanceBatchInSupabase({
       alreadyMarkedCount: Number(data?.alreadyMarkedCount || 0),
       recordedNames: Array.isArray(data?.recordedNames) ? data.recordedNames : [],
       alerts: Array.isArray(data?.alerts) ? data.alerts : []
+    };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { ok: false, error: code };
+  }
+}
+
+/**
+ * Registra en 5 segundos la asistencia de un Visitante / 1.ª Clase Gratis desde /asistencia.
+ * - Normaliza teléfono opcional y cruza con leads_whatsapp si coincide el nombre.
+ * - El teléfono retornado por Supabase SOLO lo consume el servidor para el botón de Telegram
+ *   del dueño; jamás se reenvía al navegador del entrenador.
+ */
+export async function recordTrialVisitorInSupabase({
+  nombreCompleto,
+  telefono = '',
+  notaCoach = '',
+  fecha,
+  turno,
+  entrenador,
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+
+  if (!baseOrigin || !rawKey) {
+    return { ok: false, error: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+  if (!VALID_ATTENDANCE_SHIFTS.includes(turno)) {
+    return { ok: false, error: 'INVALID_SHIFT' };
+  }
+  if (!VALID_COACHES.includes(entrenador)) {
+    return { ok: false, error: 'INVALID_COACH' };
+  }
+
+  const cleanName = sanitizeProfileFullName(nombreCompleto || '').slice(0, 80);
+  const letters = cleanName.match(/\p{L}/gu) || [];
+  if (letters.length < 3) {
+    return { ok: false, error: 'INVALID_VISITOR_NAME' };
+  }
+
+  const rawTel = String(telefono || '').trim();
+  let normalizedPhone = '';
+  if (rawTel) {
+    normalizedPhone = normalizeVenezuelanPhone(rawTel);
+    if (!normalizedPhone) {
+      return { ok: false, error: 'INVALID_VISITOR_PHONE' };
+    }
+  }
+
+  const cleanNote = sanitizeCustomerMessageText(notaCoach || '').slice(0, 160);
+
+  try {
+    const res = await fetchImpl(`${baseOrigin}/rest/v1/rpc/record_trial_visitor_attendance`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders(rawKey),
+      body: JSON.stringify({
+        p_nombre_completo: cleanName,
+        p_fecha: fecha,
+        p_turno: turno,
+        p_entrenador: entrenador,
+        p_telefono: normalizedPhone,
+        p_nota_coach: cleanNote
+      }),
+      signal: AbortSignal.timeout(SUPABASE_TIMEOUT_MS)
+    });
+
+    if (!res.ok) {
+      return { ok: false, error: `SUPABASE_VISITOR_HTTP_${res.status}` };
+    }
+
+    const data = await res.json();
+    return {
+      ok: true,
+      recorded: Boolean(data?.recorded),
+      duplicate: Boolean(data?.duplicate),
+      visitorName: String(data?.visitorName || cleanName),
+      telefono: String(data?.telefono || normalizedPhone || ''),
+      notaCoach: cleanNote,
+      matchedLead: Boolean(data?.matchedLead)
     };
   } catch (err) {
     const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';

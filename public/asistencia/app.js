@@ -25,6 +25,18 @@
   const saveAttendanceBtn = document.getElementById('save-attendance-btn');
   const shiftRadios = Array.from(document.querySelectorAll('input[name="turno_vista"]'));
 
+  const visitorDialog = document.getElementById('visitor-dialog');
+  const openVisitorDialogBtn = document.getElementById('open-visitor-dialog-btn');
+  const closeVisitorDialogBtn = document.getElementById('close-visitor-dialog-btn');
+  const cancelVisitorDialogBtn = document.getElementById('cancel-visitor-dialog-btn');
+  const visitorForm = document.getElementById('visitor-form');
+  const visitorShiftSummary = document.getElementById('visitor-shift-summary');
+  const visitorAlert = document.getElementById('visitor-alert');
+  const visitorNameInput = document.getElementById('visitor-name');
+  const visitorPhoneInput = document.getElementById('visitor-phone');
+  const visitorNoteInput = document.getElementById('visitor-note');
+  const saveVisitorBtn = document.getElementById('save-visitor-btn');
+
   const state = {
     coach: '',
     athletes: [],
@@ -573,6 +585,9 @@
     } catch {
       // Limpiar vista local de todos modos
     }
+    if (visitorDialog && visitorDialog.open) {
+      visitorDialog.close();
+    }
     state.coach = '';
     state.athletes = [];
     state.selectedUids.clear();
@@ -581,6 +596,86 @@
     showAlert(rosterAlert, '');
     showView('login', true);
   });
+
+  // Modal nativo <dialog> para Visitante / 1.ª Clase Gratis
+  if (visitorDialog && openVisitorDialogBtn && visitorForm) {
+    openVisitorDialogBtn.addEventListener('click', () => {
+      showAlert(visitorAlert, '');
+      visitorForm.reset();
+      visitorShiftSummary.textContent = `Turno seleccionado: ${getSelectedShift()} · Fecha: ${dateInput.value}`;
+      visitorDialog.showModal();
+    });
+
+    const closeVisitorModal = () => {
+      if (visitorDialog.open) {
+        visitorDialog.close();
+      }
+    };
+
+    closeVisitorDialogBtn.addEventListener('click', closeVisitorModal);
+    cancelVisitorDialogBtn.addEventListener('click', closeVisitorModal);
+
+    visitorForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      showAlert(visitorAlert, '');
+
+      const cleanName = visitorNameInput.value.trim();
+      if (cleanName.length < 3) {
+        showAlert(visitorAlert, 'Escribe el nombre y apellido del visitante.');
+        visitorNameInput.focus();
+        return;
+      }
+
+      const fecha = dateInput.value;
+      const turno = getSelectedShift();
+
+      saveVisitorBtn.disabled = true;
+      saveVisitorBtn.textContent = 'Guardando...';
+
+      try {
+        const res = await fetch('/api/asistencia', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'record_visitor',
+            fecha,
+            turno,
+            nombreCompleto: cleanName,
+            telefono: visitorPhoneInput.value.trim(),
+            notaCoach: visitorNoteInput.value.trim()
+          })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          closeVisitorModal();
+          showView('login', true);
+          showAlert(loginAlert, 'Tu sesión expiró. Ingresa tu clave nuevamente.');
+          return;
+        }
+
+        if (!res.ok || !data.ok) {
+          showAlert(visitorAlert, data.message || 'No se pudo registrar al visitante.');
+          return;
+        }
+
+        closeVisitorModal();
+        const savedName = data.visitorName || cleanName;
+        showAlert(
+          rosterStatus,
+          data.duplicate
+            ? `ℹ️ ${savedName} ya estaba registrado como visitante en ${turno} (${fecha}).`
+            : `🔥 Clase gratis registrada: ${savedName} (${turno}). Administración ya recibió el aviso para seguimiento.`
+        );
+      } catch {
+        showAlert(visitorAlert, 'Error de conexión al guardar visitante. Intenta de nuevo.');
+      } finally {
+        saveVisitorBtn.disabled = false;
+        saveVisitorBtn.textContent = 'Registrar Clase Gratis ⚡';
+      }
+    });
+  }
 
   initDateAndShiftDefaults();
   loadRoster({ silentAuthCheck: true });

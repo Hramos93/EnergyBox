@@ -239,6 +239,7 @@
 
     input[type="password"],
     input[type="text"],
+    input[type="tel"],
     input[type="date"],
     input[type="search"] {
       font: inherit;
@@ -256,6 +257,7 @@
     @media (pointer: coarse) {
       input[type="password"],
       input[type="text"],
+      input[type="tel"],
       input[type="date"],
       input[type="search"],
       button {
@@ -406,6 +408,57 @@
     .secondary-btn:hover {
       border-color: var(--primary);
       color: var(--primary);
+    }
+
+    .visitor-trigger-btn {
+      border-color: rgba(250, 204, 21, 0.5);
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    /* Modal nativo <dialog> para Visitante / 1.ª Clase Gratis */
+    .visitor-dialog {
+      margin: auto;
+      inline-size: min(92vw, 460px);
+      background-color: var(--card-bg);
+      color: var(--text-main);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .visitor-dialog::backdrop {
+      background-color: rgba(3, 7, 18, 0.78);
+      backdrop-filter: blur(4px);
+    }
+
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-block-end: 12px;
+    }
+
+    .dialog-header h2 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .dialog-shift-summary {
+      font-size: 0.86rem;
+      color: var(--primary);
+      font-weight: 700;
+      margin-block-end: 14px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-block-start: 14px;
     }
 
     .alert-box {
@@ -810,6 +863,13 @@
       <div class="session-bar">
         <div class="coach-pill" id="active-coach-badge">🏋️ Coach</div>
         <div class="session-actions">
+          <button
+            type="button"
+            id="open-visitor-dialog-btn"
+            class="secondary-btn visitor-trigger-btn"
+          >
+            ➕ Visitante / Clase Gratis
+          </button>
           <button type="button" id="refresh-roster-btn" class="secondary-btn">
             Actualizar lista
           </button>
@@ -944,6 +1004,80 @@
         </div>
       </form>
     </section>
+
+    <!-- ================================================================= -->
+    <!-- MODAL NATIVO <dialog>: REGISTRO RÁPIDO DE VISITANTE / CLASE GRATIS -->
+    <!-- ================================================================= -->
+    <dialog id="visitor-dialog" class="visitor-dialog" aria-labelledby="visitor-dialog-title">
+      <div class="dialog-header">
+        <h2 id="visitor-dialog-title">🔥 Visitante / 1.ª Clase Gratis</h2>
+        <button type="button" id="close-visitor-dialog-btn" class="secondary-btn">
+          Cerrar
+        </button>
+      </div>
+      <p id="visitor-shift-summary" class="dialog-shift-summary"></p>
+
+      <div id="visitor-alert" role="alert" class="alert-box alert-error" hidden></div>
+
+      <form id="visitor-form" action="/api/asistencia" method="POST" aria-labelledby="visitor-dialog-title">
+        <div class="field-group">
+          <label for="visitor-name">
+            Nombre y Apellido del visitante <span class="req-star" aria-hidden="true">*</span>
+          </label>
+          <input
+            type="text"
+            id="visitor-name"
+            name="nombreCompleto"
+            required
+            minlength="3"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="Ej. Pedro Pérez"
+            enterkeyhint="next"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="visitor-phone">WhatsApp del visitante (opcional)</label>
+          <span id="visitor-phone-hint" class="hint">
+            Si ya agendó por el bot o te deja su número, administración podrá escribirle en 1 clic.
+          </span>
+          <input
+            type="tel"
+            id="visitor-phone"
+            name="telefono"
+            inputmode="tel"
+            maxlength="20"
+            autocomplete="off"
+            placeholder="Ej. 0414-1234567"
+            aria-describedby="visitor-phone-hint"
+            enterkeyhint="next"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="visitor-note">Nota rápida del Coach (opcional)</label>
+          <input
+            type="text"
+            id="visitor-note"
+            name="notaCoach"
+            maxlength="160"
+            autocomplete="off"
+            placeholder="Ej. Primera vez, le gustó el turno 6:30 PM"
+            enterkeyhint="done"
+          />
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" id="cancel-visitor-dialog-btn" class="secondary-btn">
+            Cancelar
+          </button>
+          <button type="submit" id="save-visitor-btn" class="primary-btn">
+            Registrar Clase Gratis ⚡
+          </button>
+        </div>
+      </form>
+    </dialog>
   </main>
 
   <footer class="site-footer">
