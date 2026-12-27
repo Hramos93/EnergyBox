@@ -120,7 +120,12 @@ export async function syncLeadWithSupabase({
         ? {
             nombreCompleto: typeof data?.athleteName === 'string' ? data.athleteName : '',
             cedula: typeof data?.athleteCedula === 'string' ? data.athleteCedula : '',
-            fichaCompleta: Boolean(data?.athleteFichaCompleta)
+            fichaCompleta: Boolean(data?.athleteFichaCompleta),
+            clasesRestantes: Number(data?.athleteClasesRestantes || 0),
+            clasesPlan: Number(data?.athleteClasesPlan || 0),
+            clasesEnMora: Number(data?.athleteClasesEnMora || 0),
+            fechaVencimiento:
+              typeof data?.athleteFechaVencimiento === 'string' ? data.athleteFechaVencimiento : ''
           }
         : null
     };

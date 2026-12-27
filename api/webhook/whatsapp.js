@@ -535,6 +535,7 @@ export default async function handler(req, res) {
                 athleteCedula: effectiveAthlete?.cedula || '',
                 firstName: msg.firstName,
                 planCode: effectivePlan,
+                clasesEnMora: Number(effectiveAthlete?.clasesEnMora || 0),
                 captionText: msg.textBody ? msg.messagePreview : '',
                 mediaBuffer: mediaRes.downloaded ? mediaRes.buffer : null,
                 mimeType: mediaRes.downloaded ? mediaRes.mimeType : msg.mimeType,

@@ -260,6 +260,7 @@ export async function resolvePaymentInSupabase({
   paymentId,
   newStatus,
   actor = 'telegram_admin',
+  forgiveDebt = false,
   supabaseUrl = process.env.SUPABASE_URL,
   supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
   fetchImpl = globalThis.fetch
@@ -285,7 +286,8 @@ export async function resolvePaymentInSupabase({
       body: JSON.stringify({
         p_payment_id: numericId,
         p_new_status: newStatus,
-        p_actor: String(actor || 'telegram_admin').trim().slice(0, 40)
+        p_actor: String(actor || 'telegram_admin').trim().slice(0, 40),
+        p_forgive_debt: Boolean(forgiveDebt)
       }),
       signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
     });
@@ -309,6 +311,11 @@ export async function resolvePaymentInSupabase({
       cedula: data.cedula || '',
       plan: data.plan || 'por_confirmar',
       montoRefUsd: Number(data.montoRefUsd || 0),
+      clasesRestantes: Number(data.clasesRestantes || 0),
+      clasesDescontadasMora: Number(data.clasesDescontadasMora || 0),
+      clasesEnMoraRestantes: Number(data.clasesEnMoraRestantes || 0),
+      moraPerdonada: Boolean(data.moraPerdonada),
+      fechaVencimiento: data.fechaVencimiento || '',
       fechaResolucionVet: data.fechaResolucionVet || ''
     };
   } catch (err) {

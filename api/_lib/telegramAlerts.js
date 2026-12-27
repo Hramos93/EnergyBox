@@ -202,6 +202,7 @@ export async function sendCoachTelegramPaymentAlert({
   athleteCedula = '',
   firstName = '',
   planCode = 'por_confirmar',
+  clasesEnMora = 0,
   captionText = '',
   mediaBuffer = null,
   mimeType = 'image/jpeg',
@@ -248,6 +249,15 @@ export async function sendCoachTelegramPaymentAlert({
     `🗄️ <b>Registro:</b> ${escapeTelegramHtml(dbStatus)}`
   ];
 
+  const numericMora = Math.max(0, Number(clasesEnMora || 0));
+  if (numericMora > 0) {
+    captionLines.push(
+      `⚠️ <b>Morosidad previa:</b> Registra <b>${numericMora} ${
+        numericMora === 1 ? 'clase asistida' : 'clases asistidas'
+      } sin pagar</b>`
+    );
+  }
+
   if (captionText) {
     captionLines.push(`💬 <b>Nota:</b> "${escapeTelegramHtml(captionText)}"`);
   }
@@ -265,6 +275,8 @@ export async function sendCoachTelegramPaymentAlert({
     cleanPhone,
     shortName,
     customWaMessage: confirmGreeting,
+    clasesEnMora: numericMora,
+    planClassesCount: planObj ? Number(planObj.classesCount || 0) : 0,
     mode: 'pending'
   });
 
@@ -431,16 +443,30 @@ export async function sendCoachTelegramRegistrationAlert(
  * - `confirm_reject`: Fila 1 de seguridad anti-dedazo (`pay:no:<id>` y `pay:back:<id>`).
  * - `resolved`: Retira botones de decisión y deja únicamente el botón de WhatsApp.
  */
+export function extractMoraContextFromCaption(plainText = '') {
+  const text = String(plainText || '');
+  const moraMatch = text.match(/Registra\s+(\d+)\s+clases?\s+asistidas?\s+sin\s+pagar/i);
+  const planMatch = text.match(/Plan\s+(3|12|16)\s+Clases/i);
+  return {
+    clasesEnMora: moraMatch ? Number(moraMatch[1]) : 0,
+    planClassesCount: planMatch ? Number(planMatch[1]) : 0
+  };
+}
+
 export function buildTelegramPaymentInlineKeyboard({
   paymentId = null,
   cleanPhone = '',
   shortName = 'Atleta',
   customWaMessage = '',
   existingUrlRow = null,
+  clasesEnMora = 0,
+  planClassesCount = 0,
   mode = 'pending'
 }) {
   const numericId = Number(paymentId);
   const hasValidId = Number.isInteger(numericId) && numericId > 0;
+  const moraCount = Math.max(0, Number(clasesEnMora || 0));
+  const totalPlanClasses = Math.max(0, Number(planClassesCount || 0));
 
   let waRow = existingUrlRow;
   if (!waRow && cleanPhone) {
@@ -460,10 +486,28 @@ export function buildTelegramPaymentInlineKeyboard({
 
   const rows = [];
   if (hasValidId && mode === 'pending') {
-    rows.push([
-      { text: '✅ Aprobar Pago', callback_data: `pay:ok:${numericId}` },
-      { text: '❌ No validado', callback_data: `pay:ask_no:${numericId}` }
-    ]);
+    if (moraCount > 0) {
+      const netClasses = Math.max(totalPlanClasses - moraCount, 0);
+      const deductBtnText =
+        totalPlanClasses > 0
+          ? `✅ Aprobar (Quedan ${netClasses} clases)`
+          : `✅ Aprobar (-${moraCount} en mora)`;
+      const fullBtnText =
+        totalPlanClasses > 0
+          ? `🎁 Aprobar completas (${totalPlanClasses})`
+          : '🎁 Aprobar sin descontar';
+
+      rows.push([{ text: deductBtnText, callback_data: `pay:ok:${numericId}` }]);
+      rows.push([
+        { text: fullBtnText, callback_data: `pay:ok_full:${numericId}` },
+        { text: '❌ No validado', callback_data: `pay:ask_no:${numericId}` }
+      ]);
+    } else {
+      rows.push([
+        { text: '✅ Aprobar Pago', callback_data: `pay:ok:${numericId}` },
+        { text: '❌ No validado', callback_data: `pay:ask_no:${numericId}` }
+      ]);
+    }
   } else if (hasValidId && mode === 'confirm_reject') {
     rows.push([
       { text: '⚠️ Confirmar Rechazo', callback_data: `pay:no:${numericId}` },
@@ -558,6 +602,9 @@ export async function editTelegramPaymentResolutionCard({
   cleanPhone = '',
   shortName = 'Atleta',
   manualWaText = '',
+  clasesRestantes = null,
+  clasesDescontadasMora = 0,
+  moraPerdonada = false,
   botToken = process.env.TELEGRAM_BOT_TOKEN,
   fetchImpl = globalThis.fetch,
   now = new Date()
@@ -566,8 +613,21 @@ export async function editTelegramPaymentResolutionCard({
   if (!cleanToken || !chatId || !messageId) return { ok: false };
 
   const vetTime = formatVenezuelaTimestamp(now);
+  let balanceNote = '';
+  if (approved && clasesRestantes !== null && clasesRestantes !== undefined) {
+    if (Number(clasesDescontadasMora) > 0) {
+      balanceNote = `\n🎟️ <b>Saldo cargado:</b> ${Number(clasesRestantes)} clases disponibles (descontadas ${Number(
+        clasesDescontadasMora
+      )} en mora)`;
+    } else if (moraPerdonada) {
+      balanceNote = `\n🎁 <b>Saldo cargado:</b> ${Number(clasesRestantes)} clases completas (mora perdonada)`;
+    } else {
+      balanceNote = `\n🎟️ <b>Saldo cargado:</b> ${Number(clasesRestantes)} clases disponibles`;
+    }
+  }
+
   const statusLine = approved
-    ? `✅ <b>ESTADO: APROBADO EN BANCO</b> (${escapeTelegramHtml(vetTime)})`
+    ? `✅ <b>ESTADO: APROBADO EN BANCO</b> (${escapeTelegramHtml(vetTime)})${balanceNote}`
     : `❌ <b>ESTADO: NO VALIDADO</b> (${escapeTelegramHtml(vetTime)})`;
   const deliveryLine = waSent
     ? `📲 <b>WhatsApp:</b> Notificación enviada automáticamente al atleta`
@@ -612,5 +672,158 @@ export async function editTelegramPaymentResolutionCard({
     return { ok: res.ok };
   } catch {
     return { ok: false };
+  }
+}
+
+/**
+ * Envía resumen de asistencia del turno al dueño en Telegram, resaltando únicamente
+ * quién asistió con 0 clases / plan vencido o a quién le queda 1 última clase.
+ */
+export async function sendCoachAttendanceTelegramReport({
+  entrenador,
+  fecha,
+  turno,
+  recordedCount = 0,
+  recordedNames = [],
+  alerts = [],
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  chatId = process.env.TELEGRAM_CHAT_ID,
+  fetchImpl = globalThis.fetch,
+  now = new Date()
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  const cleanChatId = typeof chatId === 'string' ? chatId.trim() : '';
+  if (!cleanToken || !cleanChatId || recordedCount <= 0) {
+    return { alerted: false };
+  }
+
+  const hasHighMora =
+    Array.isArray(alerts) &&
+    alerts.some((a) => a?.asistioSinPlan && Number(a?.clasesEnMora || 0) >= 2);
+  const hasUrgent = Array.isArray(alerts) && alerts.some((a) => a?.asistioSinPlan);
+  const header = hasHighMora
+    ? '<b>🚨 ALERTA DE MOROSIDAD EN ASISTENCIA — ENERGY BOX</b>'
+    : hasUrgent
+      ? '<b>⚠️ ASISTENCIA CON ALERTA DE RENOVACIÓN — ENERGY BOX</b>'
+      : '<b>📋 ASISTENCIA REGISTRADA — ENERGY BOX</b>';
+
+  const lines = [
+    header,
+    ``,
+    `🏋️ <b>Coach:</b> ${escapeTelegramHtml(entrenador)}`,
+    `🕒 <b>Turno:</b> ${escapeTelegramHtml(turno)} · <b>Fecha:</b> ${escapeTelegramHtml(fecha)}`,
+    `👥 <b>Asistentes (${recordedCount}):</b> ${escapeTelegramHtml(recordedNames.join(', '))}`
+  ];
+
+  const inlineButtons = [];
+  if (Array.isArray(alerts) && alerts.length > 0) {
+    lines.push(``, `<b>🔎 Control de Clases y Morosidad:</b>`);
+    for (const item of alerts) {
+      const name = item?.nombreCompleto || 'Atleta';
+      const phone = String(item?.telefono || '').replace(/\D/g, '');
+      const rem = Number(item?.clasesDespues || 0);
+      const mora = Number(item?.clasesEnMora || (item?.asistioSinPlan ? 1 : 0));
+      const fechasMora = String(item?.fechasMora || '').trim();
+
+      if (item?.asistioSinPlan && mora >= 2) {
+        const fechasNote = fechasMora ? ` (fechas: ${escapeTelegramHtml(fechasMora)})` : '';
+        lines.push(
+          `🚨 <b>MOROSIDAD — ${escapeTelegramHtml(name)}:</b> Acumula <b>${mora} clases sin pagar</b>${fechasNote}`
+        );
+      } else if (item?.asistioSinPlan) {
+        lines.push(
+          `🔴 <b>${escapeTelegramHtml(name)}:</b> Asistió con 0 clases activas (1ª clase pendiente por renovar)`
+        );
+      } else if (rem === 0) {
+        lines.push(`🟠 <b>${escapeTelegramHtml(name)}:</b> Consumió hoy su última clase (quedan 0)`);
+      } else {
+        lines.push(`🟡 <b>${escapeTelegramHtml(name)}:</b> Le queda 1 última clase disponible`);
+      }
+
+      if (phone && inlineButtons.length < 3) {
+        const short = name.split(/\s+/)[0] || 'Atleta';
+        let msg;
+        if (item?.asistioSinPlan && mora >= 2) {
+          msg = `Hola ${short}! Te escribimos de administración de Energy Box 💪 Vimos tu asistencia de hoy y ya registras ${mora} clases entrenadas pendientes por cubrir. Avísanos por aquí para activar tu renovación a tasa BCV 🙌`;
+        } else if (item?.asistioSinPlan) {
+          msg = `Hola ${short}! Te escribimos de Energy Box 💪 Vimos tu asistencia de hoy (1 clase a cuenta de tu renovación) y queremos ayudarte a activar tu nuevo plan a tasa BCV.`;
+        } else {
+          msg = `Hola ${short}! Te recordamos con cariño desde Energy Box que te queda ${rem} clase disponible en tu plan actual 💪`;
+        }
+        inlineButtons.push([
+          {
+            text:
+              item?.asistioSinPlan && mora >= 2
+                ? `🚨 Cobrar renovación a ${short} (${mora} en mora)`
+                : `💬 Escribir a ${short} (Renovación)`,
+            url: `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+          }
+        ]);
+      }
+    }
+  }
+
+  lines.push(`⏱️ <b>Registro (VET):</b> ${escapeTelegramHtml(formatVenezuelaTimestamp(now))}`);
+
+  const bodyPayload = {
+    chat_id: cleanChatId,
+    text: lines.join('\n').slice(0, 3900),
+    parse_mode: 'HTML',
+    disable_web_page_preview: true
+  };
+  if (inlineButtons.length > 0) {
+    bodyPayload.reply_markup = { inline_keyboard: inlineButtons };
+  }
+
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+    });
+    return { alerted: res.ok };
+  } catch {
+    return { alerted: false };
+  }
+}
+
+/**
+ * Alerta inmediata de ciberseguridad si detecta múltiples intentos fallidos de clave en /asistencia.
+ */
+export async function sendCoachSecurityAlertTelegram({
+  attemptedCoach = '',
+  failedAttempts = 0,
+  botToken = process.env.TELEGRAM_BOT_TOKEN,
+  chatId = process.env.TELEGRAM_CHAT_ID,
+  fetchImpl = globalThis.fetch,
+  now = new Date()
+}) {
+  const cleanToken = typeof botToken === 'string' ? botToken.trim() : '';
+  const cleanChatId = typeof chatId === 'string' ? chatId.trim() : '';
+  if (!cleanToken || !cleanChatId) return { alerted: false };
+
+  const text = [
+    `<b>🚨 ALERTA DE SEGURIDAD — PANEL /ASISTENCIA</b>`,
+    ``,
+    `Se detectaron <b>${Number(failedAttempts)} intentos fallidos</b> de clave intentando acceder como <b>${escapeTelegramHtml(attemptedCoach || 'Desconocido')}</b>.`,
+    `El acceso desde esa dirección fue bloqueado temporalmente.`,
+    `🕒 <b>Hora (VET):</b> ${escapeTelegramHtml(formatVenezuelaTimestamp(now))}`
+  ].join('\n');
+
+  try {
+    const res = await fetchImpl(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: cleanChatId,
+        text,
+        parse_mode: 'HTML'
+      }),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS)
+    });
+    return { alerted: res.ok };
+  } catch {
+    return { alerted: false };
   }
 }

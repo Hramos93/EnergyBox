@@ -281,7 +281,16 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'turno_noche';
   }
 
-  // 4. Intención explícita de reportar pago / renovación / inscripción y pagos
+  // 4. Consulta de saldo de clases / vigencia del atleta
+  if (
+    /\b(?:mis\s+clases|mi\s+plan|mi\s+saldo|cuantas\s+clases\s+me\s+quedan|clases\s+disponibles|clases\s+restantes|cuando\s+vence\s+mi\s+plan)\b/.test(
+      norm
+    )
+  ) {
+    return 'mis_clases';
+  }
+
+  // 4B. Intención explícita de reportar pago / renovación / inscripción y pagos
   if (
     /\b(?:inscripcion\s+y\s+pagos?|reportar\s+(?:un\s+|mi\s+)?pago|ya\s+pague|registrar\s+pago|enviar\s+capture|enviar\s+comprobante|renovar\s+plan|renovacion)\b/.test(
       norm
@@ -756,14 +765,60 @@ export function buildPaymentProofReceivedMessage(
  * Mensaje automático enviado al atleta por WhatsApp (+58 414-9147288) cuando
  * administración aprueba el pago desde Telegram (Canal 1).
  */
+export function formatIsoDateLatam(isoDate) {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
 export function buildPaymentApprovedWhatsAppMessage(
   to,
-  { athleteName = '', cedula = '', planCode = '', paymentId = null, now = new Date() } = {}
+  {
+    athleteName = '',
+    cedula = '',
+    planCode = '',
+    paymentId = null,
+    clasesRestantes = 0,
+    clasesDescontadasMora = 0,
+    clasesEnMoraRestantes = 0,
+    hasExplicitBalance = false,
+    fechaVencimiento = '',
+    now = new Date()
+  } = {}
 ) {
   const firstName = sanitizeProfileFirstName(athleteName) || 'Atleta';
   const plan = PLAN_CATALOG[planCode];
+  const formattedExp = formatIsoDateLatam(fechaVencimiento);
+  const deducted = Math.max(0, Number(clasesDescontadasMora || 0));
+  const remainingDebt = Math.max(0, Number(clasesEnMoraRestantes || 0));
+  const effectiveClasses =
+    hasExplicitBalance || deducted > 0
+      ? Math.max(0, Number(clasesRestantes || 0))
+      : clasesRestantes > 0
+        ? clasesRestantes
+        : plan?.classesCount || 0;
+
+  const moraAdjustmentLine =
+    deducted > 0
+      ? `• *Asistencias previas cubiertas:* ${deducted} ${
+          deducted === 1 ? 'clase asistida' : 'clases asistidas'
+        } antes del pago\n`
+      : '';
+  const remainingDebtLine =
+    remainingDebt > 0
+      ? `• *Asistencias aún pendientes por cubrir:* ${remainingDebt}\n`
+      : '';
+
   const planLine = plan
-    ? `• *Plan activo:* ${plan.label} (Ref $${plan.usdRef})\n• *Vigencia:* ${plan.validityDays} días continuos para usar tus ${plan.classesCount} clases _(se descuentan por asistencia)_\n`
+    ? `• *Plan activo:* ${plan.label} (Ref $${plan.usdRef})\n` +
+      moraAdjustmentLine +
+      `• *Clases disponibles:* *${effectiveClasses} ${
+        effectiveClasses === 1 ? 'clase' : 'clases'
+      }* _(se descuentan por asistencia)_\n` +
+      remainingDebtLine +
+      (formattedExp
+        ? `• *Vigente hasta:* *${formattedExp}* (${plan.validityDays} días continuos)\n`
+        : `• *Vigencia:* ${plan.validityDays} días continuos para usar tus ${plan.classesCount} clases _(se descuentan por asistencia)_\n`)
     : `• *Plan:* Membresía Energy Box activa\n`;
   const idLine = cedula ? `• *Cédula:* ${cedula}\n` : '';
   const refLine = paymentId ? `• *Recibo interno:* #${paymentId}\n` : '';
@@ -780,7 +835,7 @@ export function buildPaymentApprovedWhatsAppMessage(
     refLine +
     seasonalLine +
     `\n¡Todo listo para entrenar con todo en Las Clavellinas! 💪⚡\n\n` +
-    `_(Escribe *menú* aquí cuando desees consultar horarios o información)._`;
+    `_(Escribe *mis clases* para consultar tu saldo o *menú* aquí cuando desees consultar horarios o información)._`;
 
   return {
     replyKind: 'payment_approved_notification',
@@ -815,6 +870,67 @@ export function buildPaymentRejectedWhatsAppMessage(
     interactive: null,
     textFallback: createPlainTextPayload(to, body, false)
   };
+}
+
+/**
+ * Consulta automática cuando el atleta escribe "mis clases" o "mi plan" en WhatsApp.
+ */
+export function buildAthleteBalanceInteractiveMessage(
+  to,
+  { firstName = '', athlete = null, now = new Date() } = {}
+) {
+  const todayVet = getVenezuelaDateString(now);
+  const displayName = athlete?.nombreCompleto || firstName || 'Atleta';
+  const expIso = athlete?.fechaVencimiento || '';
+  const isExpired = Boolean(expIso && expIso < todayVet);
+  const activeClasses = isExpired ? 0 : Number(athlete?.clasesRestantes || 0);
+  const planTotal = Number(athlete?.clasesPlan || 0);
+  const moraClasses = Math.max(0, Number(athlete?.clasesEnMora || 0));
+  const expHuman = formatIsoDateLatam(expIso);
+
+  let bodyText;
+  if (activeClasses > 0) {
+    const ratioText = planTotal > 0 ? `${activeClasses} de ${planTotal} clases` : `${activeClasses} clases`;
+    bodyText =
+      `📊 *Estado de tus Clases — Energy Box*\n\n` +
+      `👤 *Atleta:* ${displayName}\n` +
+      `✅ *Disponibles:* *${ratioText}*\n` +
+      (expHuman ? `📅 *Vigentes hasta:* *${expHuman}*\n` : '') +
+      `\n_(Tus clases se descuentan únicamente por cada turno al que asistes)._`;
+  } else if (athlete?.cedula) {
+    const moraLine =
+      moraClasses > 0
+        ? `\n⚠️ Registras *${moraClasses} ${
+            moraClasses === 1 ? 'asistencia pendiente' : 'asistencias pendientes'
+          } por cubrir* _(se descontarán automáticamente al activar tu próxima renovación)_.\n`
+        : '';
+    bodyText =
+      `📊 *Estado de tus Clases — Energy Box*\n\n` +
+      `👤 *Atleta:* ${displayName} (${athlete.cedula})\n` +
+      `ℹ️ Actualmente tienes *0 clases activas*` +
+      (isExpired && expHuman ? ` _(tu vigencia anterior finalizó el ${expHuman})_` : '') +
+      `.\n` +
+      moraLine +
+      `\nPara activar o renovar tu plan a Tasa BCV, toca *Inscripción y pagos* abajo 👇`;
+  } else {
+    bodyText =
+      `📊 *Consulta de Clases — Energy Box*\n\n` +
+      `Aún no encontramos un plan activo asociado a este número.\n\n` +
+      `• Si deseas inscribirte o registrar un pago, toca *Inscripción y pagos*.\n` +
+      `• Si eres nuevo y quieres probar, conoce nuestros *Planes y precios*.`;
+  }
+
+  return createInteractiveButtonsPayload({
+    to,
+    headerText: '🎟️ Mis Clases — Energy Box',
+    bodyText,
+    footerText: 'Renueva o consulta horarios 👇',
+    buttons: [
+      { id: BUTTON_IDS.INSCRIPCION_PAGOS, title: 'Inscripción y pagos' },
+      { id: BUTTON_IDS.HORARIOS, title: 'Horario y ubicación' },
+      { id: BUTTON_IDS.PLANES, title: 'Planes y precios' }
+    ]
+  });
 }
 
 /**
@@ -974,6 +1090,20 @@ export function resolveBotReply({
         ),
         nextSessionState: 'menu_active'
       };
+
+    case 'mis_clases': {
+      const balanceInteractive = buildAthleteBalanceInteractiveMessage(to, {
+        firstName,
+        athlete,
+        now
+      });
+      return {
+        replyKind: 'mis_clases',
+        interactive: balanceInteractive,
+        textFallback: createPlainTextPayload(to, balanceInteractive.interactive.body.text, false),
+        nextSessionState: 'menu_active'
+      };
+    }
 
     case 'plan_semanal_7':
     case 'plan_basico_25':

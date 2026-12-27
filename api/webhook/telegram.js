@@ -10,11 +10,12 @@ import {
   answerTelegramCallbackQuery,
   buildTelegramPaymentInlineKeyboard,
   editTelegramMessageButtons,
-  editTelegramPaymentResolutionCard
+  editTelegramPaymentResolutionCard,
+  extractMoraContextFromCaption
 } from '../_lib/telegramAlerts.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
-const CALLBACK_REGEX = /^pay:(ok|ask_no|no|back):(\d{1,12})$/;
+const CALLBACK_REGEX = /^pay:(ok|ok_full|ask_no|no|back):(\d{1,12})$/;
 
 function applySecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -172,11 +173,15 @@ export default async function handler(req, res) {
     return sendJson(res, 200, { ok: true, step: 'confirm_reject' });
   }
 
-  // 2. Cancelar rechazo (`pay:back:<id>`) -> vuelve a los botones originales
+  // 2. Cancelar rechazo (`pay:back:<id>`) -> vuelve a los botones originales (conservando opciones de mora si existían)
   if (action === 'back') {
+    const captionForBack = cq.message?.caption || cq.message?.text || '';
+    const moraCtx = extractMoraContextFromCaption(captionForBack);
     const pendingMarkup = buildTelegramPaymentInlineKeyboard({
       paymentId,
       existingUrlRow,
+      clasesEnMora: moraCtx.clasesEnMora,
+      planClassesCount: moraCtx.planClassesCount,
       mode: 'pending'
     });
     await Promise.allSettled([
@@ -193,14 +198,16 @@ export default async function handler(req, res) {
     return sendJson(res, 200, { ok: true, step: 'restored_pending' });
   }
 
-  // 3. Resolución definitiva (`pay:ok:<id>` o `pay:no:<id>`)
-  const approved = action === 'ok';
+  // 3. Resolución definitiva (`pay:ok:<id>`, `pay:ok_full:<id>` o `pay:no:<id>`)
+  const approved = action === 'ok' || action === 'ok_full';
+  const forgiveDebt = action === 'ok_full';
   const targetStatus = approved ? 'verificado_en_banco' : 'rechazado';
 
   const dbResult = await resolvePaymentInSupabase({
     paymentId,
     newStatus: targetStatus,
-    actor: 'telegram_admin'
+    actor: 'telegram_admin',
+    forgiveDebt
   });
 
   if (!dbResult.resolved) {
@@ -249,7 +256,12 @@ export default async function handler(req, res) {
         athleteName: dbResult.nombreCompleto,
         cedula: dbResult.cedula,
         planCode: dbResult.plan,
-        paymentId: dbResult.paymentId
+        paymentId: dbResult.paymentId,
+        clasesRestantes: dbResult.clasesRestantes,
+        clasesDescontadasMora: dbResult.clasesDescontadasMora,
+        clasesEnMoraRestantes: dbResult.clasesEnMoraRestantes,
+        hasExplicitBalance: true,
+        fechaVencimiento: dbResult.fechaVencimiento
       })
     : buildPaymentRejectedWhatsAppMessage(dbResult.telefono, {
         athleteName: dbResult.nombreCompleto,
@@ -287,7 +299,10 @@ export default async function handler(req, res) {
       waSent,
       cleanPhone: dbResult.telefono,
       shortName,
-      manualWaText: manualFallbackText
+      manualWaText: manualFallbackText,
+      clasesRestantes: approved ? dbResult.clasesRestantes : null,
+      clasesDescontadasMora: dbResult.clasesDescontadasMora,
+      moraPerdonada: dbResult.moraPerdonada
     }),
     answerTelegramCallbackQuery({
       callbackQueryId: cq.id,
