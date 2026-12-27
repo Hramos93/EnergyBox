@@ -110,60 +110,64 @@ export const TESTIMONIOS = [
 
 export const PLANES_PRECIOS = [
   {
-    id: 'semanal',
-    name: 'Básico-Semanal',
-    tag: '3 Clases a la Semana',
+    id: 'plan-3-clases',
+    name: 'Plan 3 Clases',
+    tag: 'Vigencia: 10 Días Continuos',
     priceVal: '$7',
-    frequency: '/ sem',
+    frequency: '/ 3 clases',
     bcvNote: 'Facturado a Tasa BCV del día',
     features: [
-      '3 clases a la semana a elección',
-      'Coaches atentos a tu técnica',
-      'Calentamiento y WOD del día',
-      'Ideal para semanas puntuales'
+      '3 clases descontables por asistencia',
+      'Vigencia de 10 días continuos',
+      'Tú eliges qué días Lun–Vie asistir',
+      'Calentamiento, técnica y WOD guiado'
     ],
-    ctaText: 'Elegir Plan Semanal',
-    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Básico-Semanal de 3 clases (Ref $7) en Energy Box',
+    ctaText: 'Elegir Plan 3 Clases',
+    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan 3 Clases (Ref $7) en Energy Box',
     featured: false
   },
   {
-    id: 'mensual-12',
-    name: 'Básico-Mensual',
-    tag: '12 Clases al Mes',
+    id: 'plan-12-clases',
+    name: 'Plan 12 Clases',
+    tag: 'Vigencia: 35 Días (1 Mes + 5 Días)',
     ribbon: '🔥 Más Popular • Mejor Hábito',
     priceVal: '$25',
-    frequency: '/ mes',
+    frequency: '/ 12 clases',
     bcvNote: 'Facturado a Tasa BCV del día',
     features: [
-      '12 clases al mes (3 por semana)',
-      'Seguimiento de tu avance de fuerza',
-      'Escalabilidad 100% personalizada',
-      'Acceso a eventos y comunidad activa'
+      '12 clases descontables por asistencia',
+      '35 días de vigencia (incluye 5 días extra)',
+      'Flexibilidad total de días Lun–Vie',
+      'Seguimiento de tu avance y escalabilidad'
     ],
     ctaText: 'Inscribirme en 12 Clases',
-    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Básico-Mensual de 12 clases (Ref $25) en Energy Box',
+    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan 12 Clases (Ref $25) en Energy Box',
     featured: true
   },
   {
-    id: 'mensual-16',
-    name: 'Plus-Mensual',
-    tag: '16 Clases • Mayor Avance',
+    id: 'plan-16-clases',
+    name: 'Plan 16 Clases',
+    tag: 'Vigencia: 35 Días • Mayor Avance',
     priceVal: '$30',
-    frequency: '/ mes',
+    frequency: '/ 16 clases',
     bcvNote: 'Facturado a Tasa BCV del día',
     features: [
-      '16 clases al mes (4 por semana)',
+      '16 clases descontables por asistencia',
+      '35 días de vigencia (incluye 5 días extra)',
       'Progreso acelerado en fuerza y cardio',
-      'Escalabilidad 100% personalizada',
       'Mejor valor por clase del Box'
     ],
     ctaText: 'Inscribirme en 16 Clases',
-    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan Plus-Mensual de 16 clases (Ref $30) en Energy Box',
+    whatsappMessage: 'Hola! Me interesa inscribirme en el Plan 16 Clases (Ref $30) en Energy Box',
     featured: false
   }
 ];
 
 export const FAQS = [
+  {
+    question: '¿Cómo funcionan los planes por clases y cuántos días duran?',
+    answer: 'Tus clases se descuentan únicamente por cada día que asistes a entrenar, por lo que tú eliges libremente qué días venir de lunes a viernes. El Plan 3 Clases tiene 10 días continuos de vigencia, y los Planes de 12 y 16 Clases incluyen 35 días continuos (1 mes más 5 días extra de holgura para cualquier imprevisto).'
+  },
   {
     question: '¿Necesito tener experiencia previa para unirme?',
     answer: 'No, nuestras clases son adaptables a cualquier nivel. Nuestros coaches te guiarán paso a paso, desde los fundamentos básicos hasta movimientos más complejos cuando estés listo.'

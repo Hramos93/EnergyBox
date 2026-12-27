@@ -359,95 +359,95 @@ function App() {
 
             {/* Tarjetas de Precios y Planes (Fase 4 CRO) */}
             <div className="pricing-box">
-              <h3>Planes y Membresías</h3>
+              <h3>Planes por Clases</h3>
               <p className="pricing-bcv-header">
-                💵 Precios en Referencia ($) con cobro en Bolívares a la <strong>Tasa BCV del día</strong>. Sin costo oculto de matrícula.
+                💵 Precios en Referencia ($) a la <strong>Tasa BCV del día</strong>. Se descuentan por asistencia (tú eliges qué días venir de Lun a Vie). Sin matrícula.
               </p>
 
               <div className="pricing-cards-wrapper">
-                {/* Plan Semanal - 3 Clases */}
+                {/* Plan 3 Clases */}
                 <article className="pricing-card">
                   <div className="pricing-card-header">
-                    <h4>Básico-Semanal</h4>
-                    <span className="pricing-tag">3 Clases a la Semana</span>
+                    <h4>Plan 3 Clases</h4>
+                    <span className="pricing-tag">Vigencia: 10 Días Continuos</span>
                   </div>
                   <div className="pricing-amount">
                     <span className="price-currency">Ref</span>
                     <span className="price-val">$7</span>
-                    <span className="price-frequency">/ sem</span>
+                    <span className="price-frequency">/ 3 clases</span>
                   </div>
                   <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
                   <ul className="pricing-features">
-                    <li>✓ 3 clases a la semana a elección</li>
-                    <li>✓ Coaches atentos a tu técnica</li>
-                    <li>✓ Calentamiento y WOD del día</li>
-                    <li>✓ Ideal para semanas puntuales</li>
+                    <li>✓ 3 clases descontables por asistencia</li>
+                    <li>✓ Vigencia de 10 días continuos</li>
+                    <li>✓ Tú eliges qué días Lun–Vie asistir</li>
+                    <li>✓ Calentamiento, técnica y WOD guiado</li>
                   </ul>
                   <a
-                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Semanal%20de%203%20clases%20(Ref%20$7)%20en%20Energy%20Box"
+                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%203%20Clases%20(Ref%20$7)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_semanal', 'Basico-Semanal-3-Clases')}
+                    onClick={() => trackWhatsAppLead('pricing_card_3_clases', 'Plan-3-Clases')}
                   >
-                    Elegir Plan Semanal
+                    Elegir Plan 3 Clases
                   </a>
                 </article>
 
-                {/* Plan Mensual 12 Clases (Destacado) */}
+                {/* Plan 12 Clases (Destacado) */}
                 <article className="pricing-card pricing-card-featured">
                   <div className="featured-ribbon">🔥 Más Popular &bull; Mejor Hábito</div>
                   <div className="pricing-card-header">
-                    <h4>Básico-Mensual</h4>
-                    <span className="pricing-tag featured-tag">12 Clases al Mes</span>
+                    <h4>Plan 12 Clases</h4>
+                    <span className="pricing-tag featured-tag">Vigencia: 35 Días (1 Mes + 5 Días)</span>
                   </div>
                   <div className="pricing-amount">
                     <span className="price-currency">Ref</span>
                     <span className="price-val">$25</span>
-                    <span className="price-frequency">/ mes</span>
+                    <span className="price-frequency">/ 12 clases</span>
                   </div>
                   <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
                   <ul className="pricing-features">
-                    <li>✓ 12 clases al mes (3 por semana)</li>
-                    <li>✓ Seguimiento de tu avance de fuerza</li>
-                    <li>✓ Escalabilidad 100% personalizada</li>
-                    <li>✓ Acceso a eventos y comunidad activa</li>
+                    <li>✓ 12 clases descontables por asistencia</li>
+                    <li>✓ 35 días de vigencia (incluye 5 días extra)</li>
+                    <li>✓ Flexibilidad total de días Lun–Vie</li>
+                    <li>✓ Seguimiento de tu avance y escalabilidad</li>
                   </ul>
                   <a
-                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20B%C3%A1sico-Mensual%20de%2012%20clases%20(Ref%20$25)%20en%20Energy%20Box"
+                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%2012%20Clases%20(Ref%20$25)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-primary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_mensual_12', 'Basico-Mensual-12-Clases')}
+                    onClick={() => trackWhatsAppLead('pricing_card_12_clases', 'Plan-12-Clases')}
                   >
                     Inscribirme en 12 Clases
                   </a>
                 </article>
 
-                {/* Plan Mensual 16 Clases */}
+                {/* Plan 16 Clases */}
                 <article className="pricing-card">
                   <div className="pricing-card-header">
-                    <h4>Plus-Mensual</h4>
-                    <span className="pricing-tag">16 Clases &bull; Mayor Avance</span>
+                    <h4>Plan 16 Clases</h4>
+                    <span className="pricing-tag">Vigencia: 35 Días &bull; Mayor Avance</span>
                   </div>
                   <div className="pricing-amount">
                     <span className="price-currency">Ref</span>
                     <span className="price-val">$30</span>
-                    <span className="price-frequency">/ mes</span>
+                    <span className="price-frequency">/ 16 clases</span>
                   </div>
                   <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
                   <ul className="pricing-features">
-                    <li>✓ 16 clases al mes (4 por semana)</li>
+                    <li>✓ 16 clases descontables por asistencia</li>
+                    <li>✓ 35 días de vigencia (incluye 5 días extra)</li>
                     <li>✓ Progreso acelerado en fuerza y cardio</li>
-                    <li>✓ Escalabilidad 100% personalizada</li>
                     <li>✓ Mejor valor por clase del Box</li>
                   </ul>
                   <a
-                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%20Plus-Mensual%20de%2016%20clases%20(Ref%20$30)%20en%20Energy%20Box"
+                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%2016%20Clases%20(Ref%20$30)%20en%20Energy%20Box"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn btn-secondary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_mensual_16', 'Plus-Mensual-16-Clases')}
+                    onClick={() => trackWhatsAppLead('pricing_card_16_clases', 'Plan-16-Clases')}
                   >
                     Inscribirme en 16 Clases
                   </a>
@@ -481,10 +481,16 @@ function App() {
       </section>
 
       {/* FAQ Section */}
-      <section id="faq" className="section section-dark">
+      <section id="faq" className="section section-dark" aria-labelledby="faq-heading">
         <div className="container faq-container">
-          <h2 className="section-title">Preguntas <span className="text-highlight">Frecuentes</span></h2>
+          <h2 id="faq-heading" className="section-title">Preguntas <span className="text-highlight">Frecuentes</span></h2>
           <div className="faq-accordion">
+            <details>
+              <summary>¿Cómo funcionan los planes por clases y cuántos días duran?</summary>
+              <div className="faq-content">
+                <p>Tus clases se descuentan únicamente por cada día que asistes a entrenar, por lo que tú eliges libremente qué días venir de lunes a viernes. El <strong>Plan 3 Clases</strong> tiene <strong>10 días continuos</strong> de vigencia, y los <strong>Planes de 12 y 16 Clases</strong> incluyen <strong>35 días continuos</strong> (1 mes más 5 días extra de holgura para cualquier imprevisto).</p>
+              </div>
+            </details>
             <details>
               <summary>¿Necesito tener experiencia previa para unirme?</summary>
               <div className="faq-content">

@@ -33,20 +33,26 @@ export const BUTTON_IDS = {
 export const PLAN_CATALOG = {
   plan_semanal_7: {
     code: 'plan_semanal_7',
-    label: 'Plan Básico-Semanal (3 clases)',
-    shortTitle: 'Plan Semanal ($7)',
+    label: 'Plan 3 Clases',
+    shortTitle: 'Plan 3 Clases ($7)',
+    classesCount: 3,
+    validityDays: 10,
     usdRef: 7
   },
   plan_basico_25: {
     code: 'plan_basico_25',
-    label: 'Plan Básico-Mensual (12 clases)',
-    shortTitle: 'Plan Básico ($25)',
+    label: 'Plan 12 Clases',
+    shortTitle: 'Plan 12 Clases ($25)',
+    classesCount: 12,
+    validityDays: 35,
     usdRef: 25
   },
   plan_plus_30: {
     code: 'plan_plus_30',
-    label: 'Plan Plus-Mensual (16 clases)',
-    shortTitle: 'Plan Plus ($30)',
+    label: 'Plan 16 Clases',
+    shortTitle: 'Plan 16 Clases ($30)',
+    classesCount: 16,
+    validityDays: 35,
     usdRef: 30
   }
 };
@@ -289,7 +295,7 @@ export function classifyCustomerIntent({ type, buttonId = '', textBody = '' }) {
     return 'clase_gratis';
   }
   if (
-    /\b(?:plan\s+basico|plan\s+plus|planes|precios?|tarifas?|mensualidad|cuanto\s+cuesta|tasa\s+bcv)\b/.test(
+    /\b(?:plan\s+(?:3|12|16)\s+clases|plan\s+basico|plan\s+plus|planes|precios?|tarifas?|mensualidad|cuanto\s+cuesta|tasa\s+bcv)\b/.test(
       norm
     )
   ) {
@@ -571,13 +577,14 @@ export const buildUbicacionInteractiveMessage = buildHorarioUbicacionInteractive
  */
 export function buildPlanesBodyText() {
   return (
-    `Nuestras tarifas tienen cobro en Bolívares a la *Tasa Oficial BCV del día* (sin costo oculto de matrícula):\n\n` +
-    `🔹 *Básico-Semanal — Ref $7 / sem*\n` +
-    `• 3 clases en la semana a elección.\n\n` +
-    `🔥 *Básico-Mensual (Más Popular) — Ref $25 / mes*\n` +
-    `• 12 clases al mes (3 por semana) + seguimiento de tu progreso.\n\n` +
-    `⚡ *Plus-Mensual — Ref $30 / mes*\n` +
-    `• 16 clases al mes (4 por semana, mejor valor por clase).\n\n` +
+    `Cobro en Bolívares a la *Tasa Oficial BCV del día* (sin matrícula).\n` +
+    `✅ *Se descuentan por asistencia:* tú eliges qué días venir de Lun a Vie dentro de tu vigencia.\n\n` +
+    `🔹 *Plan 3 Clases — Ref $7*\n` +
+    `• 3 asistencias a elección · Vigencia: *10 días continuos*.\n\n` +
+    `🔥 *Plan 12 Clases (Más Popular) — Ref $25*\n` +
+    `• 12 asistencias · Vigencia: *35 días continuos* _(1 mes + 5 días extra de holgura)_.\n\n` +
+    `⚡ *Plan 16 Clases — Ref $30*\n` +
+    `• 16 asistencias _(mejor valor por clase)_ · Vigencia: *35 días continuos*.\n\n` +
     `💳 *¿Listo para inscribirte o registrar tu pago?* Toca *Inscripción y pagos*.\n` +
     `✨ *¿Quieres probar primero?* Toca *Quiero clase gratis*.`
   );
@@ -602,10 +609,10 @@ export function buildPlanesInteractiveMessage(to) {
  */
 export function buildInscripcionPagosBodyText() {
   return (
-    `Selecciona el plan que deseas *inscribir o reportar como pagado* (cobro a *Tasa Oficial BCV del día*):\n\n` +
-    `🔹 *Plan Semanal* — Ref $7 (3 clases / sem)\n` +
-    `🔥 *Plan Básico-Mensual* — Ref $25 (12 clases / mes)\n` +
-    `⚡ *Plan Plus-Mensual* — Ref $30 (16 clases / mes)\n\n` +
+    `Selecciona el plan que deseas *inscribir o reportar como pagado* (cobro a *Tasa Oficial BCV del día*, descontable por asistencia):\n\n` +
+    `🔹 *Plan 3 Clases* — Ref $7 _(vigencia 10 días)_\n` +
+    `🔥 *Plan 12 Clases* — Ref $25 _(vigencia 35 días)_\n` +
+    `⚡ *Plan 16 Clases* — Ref $30 _(vigencia 35 días)_\n\n` +
     `👇 *Toca tu plan abajo:*\n` +
     `• Si ya realizaste el pago, podrás enviar la *foto de tu comprobante* aquí mismo.\n` +
     `• Si eres nuevo, podrás solicitar los datos de pago a administración.`
@@ -712,7 +719,7 @@ export function buildPaymentProofReceivedMessage(
       }),
       textFallback: createPlainTextPayload(
         to,
-        `${bodyAskPlan}\n• Plan Semanal ($7)\n• Plan Básico ($25)\n• Plan Plus ($30)`,
+        `${bodyAskPlan}\n• Plan 3 Clases ($7)\n• Plan 12 Clases ($25)\n• Plan 16 Clases ($30)`,
         false
       ),
       nextSessionState: 'menu_active'
@@ -756,7 +763,7 @@ export function buildPaymentApprovedWhatsAppMessage(
   const firstName = sanitizeProfileFirstName(athleteName) || 'Atleta';
   const plan = PLAN_CATALOG[planCode];
   const planLine = plan
-    ? `• *Plan activo:* ${plan.label} (Ref $${plan.usdRef})\n`
+    ? `• *Plan activo:* ${plan.label} (Ref $${plan.usdRef})\n• *Vigencia:* ${plan.validityDays} días continuos para usar tus ${plan.classesCount} clases _(se descuentan por asistencia)_\n`
     : `• *Plan:* Membresía Energy Box activa\n`;
   const idLine = cedula ? `• *Cédula:* ${cedula}\n` : '';
   const refLine = paymentId ? `• *Recibo interno:* #${paymentId}\n` : '';
