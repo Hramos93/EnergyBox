@@ -5,6 +5,7 @@
   const successView = document.getElementById('success-view');
   const successHeading = document.getElementById('success-heading');
 
+  const nameInput = document.getElementById('nombreCompleto');
   const phoneInput = document.getElementById('telefono');
   const emergPhoneInput = document.getElementById('emergenciaTelefono');
   const birthInput = document.getElementById('fechaNacimiento');
@@ -15,7 +16,7 @@
   const healthWrapper = document.getElementById('health-detail-wrapper');
   const healthTextarea = document.getElementById('detalleCondicionSalud');
 
-  // Pre-llenar teléfono de forma limpia si viene desde enlace de WhatsApp y limpiar URL
+  // Pre-llenar teléfono y nombre de forma segura si vienen desde WhatsApp y limpiar la barra de URL inmediatamente
   try {
     const params = new URLSearchParams(window.location.search);
     const preTel = (params.get('tel') || '').replace(/[^\d+]/g, '');
@@ -23,7 +24,16 @@
       phoneInput.value =
         preTel.startsWith('58') && preTel.length === 12 ? '0' + preTel.slice(2) : preTel;
     }
-    if (params.has('tel') && window.history.replaceState) {
+    const rawName = params.get('nombre') || '';
+    const cleanName = rawName
+      .replace(/[\u0000-\u001F\u007F<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80);
+    if (cleanName.length >= 2 && nameInput && !nameInput.value) {
+      nameInput.value = cleanName;
+    }
+    if (window.location.search && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   } catch {

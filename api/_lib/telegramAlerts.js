@@ -743,19 +743,23 @@ export async function sendCoachAttendanceTelegramReport({
       if (phone && inlineButtons.length < 3) {
         const short = name.split(/\s+/)[0] || 'Atleta';
         let msg;
+        let btnLabel;
         if (item?.asistioSinPlan && mora >= 2) {
           msg = `Hola ${short}! Te escribimos de administración de Energy Box 💪 Vimos tu asistencia de hoy y ya registras ${mora} clases entrenadas pendientes por cubrir. Avísanos por aquí para activar tu renovación a tasa BCV 🙌`;
+          btnLabel = `🚨 Cobrar renovación a ${short} (${mora} en mora)`;
         } else if (item?.asistioSinPlan) {
-          msg = `Hola ${short}! Te escribimos de Energy Box 💪 Vimos tu asistencia de hoy (1 clase a cuenta de tu renovación) y queremos ayudarte a activar tu nuevo plan a tasa BCV.`;
+          msg = `Hola ${short}! Te escribimos de Energy Box 💪 Vimos tu asistencia de hoy (1 clase a cuenta de tu renovación) y queremos ayudarte a activar tu nuevo plan a tasa BCV 🙌`;
+          btnLabel = `🔴 Gestionar renovación de ${short}`;
+        } else if (rem === 0) {
+          msg = `¡Hola ${short}! 🔥 Excelente entrenamiento hoy en Energy Box — con la sesión de hoy completaste todas las clases de tu plan 💪 Cuando gustes activamos tu renovación a tasa BCV (por aquí o en el asistente 0414-9147288) para tu próxima clase 🙌`;
+          btnLabel = `🟠 Felicitar y renovar a ${short} (0 restantes)`;
         } else {
-          msg = `Hola ${short}! Te recordamos con cariño desde Energy Box que te queda ${rem} clase disponible en tu plan actual 💪`;
+          msg = `¡Hola ${short}! 🙌 Felicidades por tu constancia entrenando en Energy Box 💪 Te queda 1 última clase disponible en tu plan actual; cuando gustes puedes adelantar tu renovación a tasa BCV (por aquí o en el asistente 0414-9147288) para seguir entrenando sin pausa 🔥`;
+          btnLabel = `🟡 Aviso amable a ${short} (queda 1 clase)`;
         }
         inlineButtons.push([
           {
-            text:
-              item?.asistioSinPlan && mora >= 2
-                ? `🚨 Cobrar renovación a ${short} (${mora} en mora)`
-                : `💬 Escribir a ${short} (Renovación)`,
+            text: btnLabel,
             url: `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
           }
         ]);

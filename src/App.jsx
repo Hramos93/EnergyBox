@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
 import {
   BOX_INFO,
@@ -30,7 +30,22 @@ function isChristmasSeasonVET(now = new Date()) {
 
 function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const hamburgerBtnRef = useRef(null);
   const christmasBreakActive = isChristmasSeasonVET();
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        hamburgerBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const handleNavClick = () => {
     setMobileMenuOpen(false);
@@ -115,6 +130,7 @@ function App() {
 
             {/* Botón Hamburguesa Interactivo y Accesible */}
             <button
+              ref={hamburgerBtnRef}
               type="button"
               className={`nav-hamburger ${mobileMenuOpen ? 'open' : ''}`}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -464,6 +480,10 @@ function App() {
         <div className="footer-bottom">
           <p>
             &copy; 2026 Energy Box C.A. Todos los derechos reservados. &bull;{' '}
+            <a href="/registro" className="footer-legal-link">
+              Ficha de Atletas
+            </a>{' '}
+            &bull;{' '}
             <a href="/privacidad" className="footer-legal-link">
               Política de Privacidad
             </a>{' '}

@@ -681,6 +681,26 @@ export function buildPlanPaymentStepMessage(
 }
 
 /**
+ * Construye el enlace a /registro con pre-llenado seguro de teléfono y nombre (NUNCA cédula).
+ */
+export function buildRegistroPrefillUrl({ telefono = '', nombreCompleto = '' } = {}) {
+  const url = new URL('https://www.energyboxvzla.com/registro');
+  const cleanDigits = String(telefono || '').replace(/\D/g, '');
+  if (cleanDigits.length >= 10 && cleanDigits.length <= 15) {
+    const localTel =
+      cleanDigits.startsWith('58') && cleanDigits.length === 12
+        ? `0${cleanDigits.slice(2)}`
+        : cleanDigits;
+    url.searchParams.set('tel', localTel);
+  }
+  const safeName = sanitizeProfileFullName(nombreCompleto);
+  if (safeName && safeName.length >= 3) {
+    url.searchParams.set('nombre', safeName);
+  }
+  return url.toString();
+}
+
+/**
  * Confirmación cuando un atleta nuevo acaba de enviar su Nombre + Apellido + Cédula.
  */
 export function buildAthleteRegisteredAwaitProofMessage(
@@ -688,12 +708,19 @@ export function buildAthleteRegisteredAwaitProofMessage(
   { nombreCompleto, cedula, planCode = 'plan_basico_25' }
 ) {
   const plan = PLAN_CATALOG[planCode] || PLAN_CATALOG.plan_basico_25;
+  const adminMsg = `Hola Energy Box! Soy ${nombreCompleto}, seleccioné el ${plan.label} (Ref $${plan.usdRef}) y quisiera solicitar los datos bancarios y el monto en Bs (Tasa BCV) para realizar mi pago`;
+  const adminWaLink = `https://wa.me/${COACH_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    adminMsg
+  )}`;
   const body =
     `✅ ¡Ficha vinculada con éxito!\n` +
     `👤 *Atleta:* ${nombreCompleto}\n` +
     `🪪 *Cédula:* ${cedula}\n` +
     `_(En tus próximos pagos el sistema te reconocerá automáticamente por tu número)._\n\n` +
-    `📸 *Último paso:* Envía ahora aquí mismo la *foto o PDF de tu comprobante* correspondiente al *${plan.label} (Ref $${plan.usdRef})*.`;
+    `📸 *Último paso:* Envía ahora aquí mismo la *foto o PDF de tu comprobante* correspondiente al *${plan.label} (Ref $${plan.usdRef})*.\n\n` +
+    `📲 *¿Aún necesitas nuestros datos bancarios o el monto exacto en Bs (BCV)?*\n` +
+    `Solicítalos en 1 toque a Administración aquí:\n` +
+    `👉 ${adminWaLink}`;
 
   return createPlainTextPayload(to, body, false);
 }
@@ -738,10 +765,14 @@ export function buildPaymentProofReceivedMessage(
   const plan = PLAN_CATALOG[planCode];
   const athleteLabel = athlete?.nombreCompleto || firstName || 'Atleta Energy Box';
   const cedulaLine = athlete?.cedula ? `• *Cédula:* ${athlete.cedula}\n` : '';
+  const registroUrl = buildRegistroPrefillUrl({
+    telefono: to,
+    nombreCompleto: athlete?.nombreCompleto || firstName
+  });
   const fichaLine =
     athlete?.fichaCompleta === true
       ? ''
-      : `\n📋 *¿Aún no has llenado tu Ficha de Salud y Emergencia?* Complétala una sola vez en 40 seg aquí:\n👉 https://www.energyboxvzla.com/registro\n`;
+      : `\n📋 *¿Aún no has llenado tu Ficha de Salud y Emergencia?* Complétala una sola vez en 40 seg aquí:\n👉 ${registroUrl}\n`;
   const body =
     `🧾 *¡Comprobante recibido, ${firstName || athleteLabel}!* 🙌\n\n` +
     `Ya registramos tu soporte de pago en *Energy Box*:\n` +

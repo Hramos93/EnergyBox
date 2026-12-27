@@ -3,6 +3,7 @@ import {
   PLAN_CATALOG,
   buildAthleteRegisteredAwaitProofMessage,
   buildPaymentProofReceivedMessage,
+  buildRegistroPrefillUrl,
   createPlainTextPayload,
   extractIncomingCustomerMessages,
   inferPlanFromText,
@@ -498,12 +499,16 @@ export default async function handler(req, res) {
           }
 
           const paymentRefSuffix = linkedPaymentId ? ` (Pago #${linkedPaymentId})` : '';
+          const fichaReminderCase2 =
+            knownAthlete.fichaCompleta === true
+              ? ''
+              : `\n\n📋 *¿Aún no has completado tu Ficha de Salud y Emergencia?* Llénala en 40 seg aquí:\n👉 ${buildRegistroPrefillUrl({ telefono: msg.from, nombreCompleto: knownAthlete.nombreCompleto })}`;
           const confirmPlanReply = {
             replyKind: 'comprobante_plan_vinculado',
             interactive: null,
             textFallback: createPlainTextPayload(
               msg.from,
-              `✅ ¡Listo, *${knownAthlete.nombreCompleto}*! Asociamos tu comprobante recibido${paymentRefSuffix} al *${plan.label} (Ref $${plan.usdRef})* para verificación administrativa. ¡Nos vemos en el box! 💪🔥`,
+              `✅ ¡Listo, *${knownAthlete.nombreCompleto}*! Asociamos tu comprobante recibido${paymentRefSuffix} al *${plan.label} (Ref $${plan.usdRef})* para verificación administrativa.${fichaReminderCase2}\n\n¡Nos vemos en el box! 💪🔥`,
               false
             ),
             nextSessionState: 'coach_silent'
@@ -572,10 +577,14 @@ export default async function handler(req, res) {
 
             const alreadySentPhoto = Boolean(currentSession?.pendingProofWithoutPlan);
             const plan = PLAN_CATALOG[activePlan] || PLAN_CATALOG.plan_basico_25;
+            const fichaReminderCase3 =
+              savedAthlete.fichaCompleta === true
+                ? ''
+                : `\n\n📋 *¿Aún no has completado tu Ficha de Salud y Emergencia?* Llénala en 40 seg aquí:\n👉 ${buildRegistroPrefillUrl({ telefono: msg.from, nombreCompleto: savedAthlete.nombreCompleto })}`;
             const idReplyPayload = alreadySentPhoto
               ? createPlainTextPayload(
                   msg.from,
-                  `✅ ¡Ficha vinculada, *${savedAthlete.nombreCompleto}* (${savedAthlete.cedula})! Tu comprobante del *${plan.label} (Ref $${plan.usdRef})* ya quedó completo en verificación administrativa. ¡Nos vemos en el box! 💪🔥`,
+                  `✅ ¡Ficha vinculada, *${savedAthlete.nombreCompleto}* (${savedAthlete.cedula})! Tu comprobante del *${plan.label} (Ref $${plan.usdRef})* ya quedó completo en verificación administrativa.${fichaReminderCase3}\n\n¡Nos vemos en el box! 💪🔥`,
                   false
                 )
               : buildAthleteRegisteredAwaitProofMessage(msg.from, {
