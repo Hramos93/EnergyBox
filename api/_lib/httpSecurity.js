@@ -2,11 +2,14 @@
  * =========================================================================
  * ENERGY BOX C.A. - SEGURIDAD HTTP COMPARTIDA Y RATE-LIMIT PERSISTENTE
  * =========================================================================
- * 1. Validación estricta de Origin/Sec-Fetch-Site sin comodines *.vercel.app
- *    abiertos en producción (bloquea ataques cruzados desde proyectos Vercel ajenos).
- * 2. Rate-limiting persistente en Supabase (public.security_rate_limits) usando
- *    únicamente hashes SHA-256 de IP (0 PII), resistente a cold starts de Vercel,
- *    con fallback automático en memoria RAM si Supabase no responde.
+ * Centraliza para todos los endpoints serverless (/api/*):
+ * 1. Cabeceras seguras (nosniff, no-store, DENY, Referrer-Policy).
+ * 2. Respuestas JSON / texto plano y lectura segura de body / rawBody con
+ *    límites estrictos de bytes anti-DoS.
+ * 3. Comparación criptográfica en tiempo constante (timingSafeCompare).
+ * 4. Validación estricta de Origin/Sec-Fetch-Site sin comodines *.vercel.app.
+ * 5. Rate-limiting persistente en Supabase (public.security_rate_limits) con
+ *    hash SHA-256 de IP (0 PII) y fallback automático en RAM.
  */
 
 import crypto from 'node:crypto';
@@ -14,11 +17,164 @@ import { buildSupabaseHeaders, validateSupabaseOrigin } from './supabaseLeads.js
 
 const RATE_LIMIT_RPC_TIMEOUT_MS = 2000;
 const MAX_LOCAL_BUCKETS = 500;
+const DEFAULT_MAX_JSON_BYTES = 16 * 1024;
 
 const PRODUCTION_ALLOWED_HOSTS = new Set([
   'www.energyboxvzla.com',
   'energyboxvzla.com'
 ]);
+
+/**
+ * Comparación en tiempo constante (anti timing-attacks) usando digest SHA-256.
+ */
+export function timingSafeCompare(candidate, expected) {
+  if (typeof candidate !== 'string' || typeof expected !== 'string') {
+    return false;
+  }
+  if (candidate.length === 0 || expected.length === 0) {
+    return false;
+  }
+  const h1 = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  const h2 = crypto.createHash('sha256').update(expected, 'utf8').digest();
+  return crypto.timingSafeEqual(h1, h2) && candidate.length === expected.length;
+}
+
+/**
+ * Aplica cabeceras HTTP defensivas estándar en funciones serverless.
+ */
+export function applyApiSecurityHeaders(res, { referrerPolicy = '' } = {}) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Frame-Options', 'DENY');
+  if (referrerPolicy) {
+    res.setHeader('Referrer-Policy', referrerPolicy);
+  }
+}
+
+export function sendJson(res, statusCode, payload) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    return res.status(statusCode).json(payload);
+  }
+  res.statusCode = statusCode;
+  return res.end(JSON.stringify(payload));
+}
+
+export function sendPlainText(res, statusCode, bodyText) {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  if (typeof res.status === 'function' && typeof res.send === 'function') {
+    return res.status(statusCode).send(bodyText);
+  }
+  res.statusCode = statusCode;
+  return res.end(bodyText);
+}
+
+/**
+ * Extrae parámetros de query soportando tanto URL cruda (ej. hub.mode) como req.query.
+ */
+export function getQueryParam(req, key) {
+  if (typeof req.url === 'string') {
+    try {
+      const parsed = new URL(req.url, 'https://www.energyboxvzla.com');
+      const v = parsed.searchParams.get(key);
+      if (v !== null) return v;
+    } catch {
+      // Fallback a req.query
+    }
+  }
+  if (req.query && Object.prototype.hasOwnProperty.call(req.query, key)) {
+    const raw = req.query[key];
+    return Array.isArray(raw) ? raw[0] : raw;
+  }
+  return null;
+}
+
+/**
+ * Lee y parsea JSON imponiendo límite estricto de bytes (PAYLOAD_TOO_LARGE).
+ */
+export async function readJsonBody(req, maxBytes = DEFAULT_MAX_JSON_BYTES) {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    if (Buffer.byteLength(JSON.stringify(req.body), 'utf8') > maxBytes) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return req.body;
+  }
+
+  if (typeof req.body === 'string') {
+    if (Buffer.byteLength(req.body, 'utf8') > maxBytes) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return req.body ? JSON.parse(req.body) : {};
+  }
+
+  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
+    const chunks = [];
+    let total = 0;
+    for await (const chunk of req) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(buf);
+    }
+    const raw = Buffer.concat(chunks).toString('utf8');
+    return raw ? JSON.parse(raw) : {};
+  }
+
+  return {};
+}
+
+/**
+ * Lee los bytes crudos de la solicitud sin alterar el formato (requerido para verificar
+ * firmas HMAC como X-Hub-Signature-256 de Meta WhatsApp Cloud API).
+ */
+export async function readRawBody(req, maxBytes = 256 * 1024) {
+  if (Buffer.isBuffer(req.rawBody)) {
+    if (req.rawBody.length > maxBytes) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return req.rawBody;
+  }
+
+  if (typeof req.rawBody === 'string') {
+    const buf = Buffer.from(req.rawBody, 'utf8');
+    if (buf.length > maxBytes) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return buf;
+  }
+
+  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
+    const chunks = [];
+    let totalBytes = 0;
+
+    for await (const chunk of req) {
+      const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += bufChunk.length;
+      if (totalBytes > maxBytes) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
+      chunks.push(bufChunk);
+    }
+
+    if (chunks.length > 0) {
+      return Buffer.concat(chunks);
+    }
+  }
+
+  if (req.body !== undefined && req.body !== null) {
+    const serialized =
+      typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    const buf = Buffer.from(serialized, 'utf8');
+    if (buf.length > maxBytes) {
+      throw new Error('PAYLOAD_TOO_LARGE');
+    }
+    return buf;
+  }
+
+  return Buffer.alloc(0);
+}
 
 export function getClientIpHash(req) {
   const forwarded = String(req.headers?.['x-forwarded-for'] || '')
@@ -30,11 +186,6 @@ export function getClientIpHash(req) {
 
 /**
  * Valida que una petición mutante (POST) provenga de un origen propio legítimo.
- * - En producción (`VERCEL_ENV === 'production'`), SOLO acepta HTTPS desde
- *   `www.energyboxvzla.com` o `energyboxvzla.com` (cero comodín `*.vercel.app`).
- * - En desarrollo/preview, acepta `localhost`, `127.0.0.1` y únicamente el host
- *   exacto del deployment propio (`VERCEL_URL` / `VERCEL_BRANCH_URL`), jamás
- *   subdominios `.vercel.app` arbitrarios de terceros.
  */
 export function isAllowedOrigin(req, env = process.env) {
   const fetchSite = String(req.headers?.['sec-fetch-site'] || '').toLowerCase();
@@ -57,7 +208,6 @@ export function isAllowedOrigin(req, env = process.env) {
   const host = parsed.hostname.toLowerCase();
   const protocol = parsed.protocol.toLowerCase();
 
-  // Dominios oficiales de Energy Box siempre requieren HTTPS
   if (PRODUCTION_ALLOWED_HOSTS.has(host)) {
     return protocol === 'https:';
   }
@@ -75,12 +225,10 @@ export function isAllowedOrigin(req, env = process.env) {
     return false;
   }
 
-  // Desarrollo local
   if (host === 'localhost' || host === '127.0.0.1') {
     return protocol === 'http:' || protocol === 'https:';
   }
 
-  // Preview deployment propio en Vercel (solo coincidencia exacta con nuestro deployment)
   const ownPreviewHosts = [env?.VERCEL_URL, env?.VERCEL_BRANCH_URL]
     .map((v) =>
       String(v || '')
@@ -153,11 +301,6 @@ function evaluateLocalRateBucket({
   };
 }
 
-/**
- * Consulta o incrementa un contador de seguridad en Supabase (`check_security_rate_limit`),
- * resistiendo reinicios (cold starts) y múltiples instancias serverless.
- * Si Supabase no está configurado o falla la red, aplica fallback seguro en `localMap`.
- */
 export async function checkPersistentRateLimit({
   scope,
   ipHash,
@@ -217,9 +360,6 @@ export async function checkPersistentRateLimit({
   });
 }
 
-/**
- * Limpia el contador de intentos fallidos tras un inicio de sesión legítimo.
- */
 export async function resetPersistentRateLimit({
   scope,
   ipHash,

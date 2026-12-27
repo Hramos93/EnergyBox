@@ -10,10 +10,19 @@ import {
   parseAthleteIdentity,
   resolveBotReply
 } from '../_lib/botFlows.js';
+import {
+  applyApiSecurityHeaders,
+  getQueryParam,
+  readRawBody,
+  sendJson,
+  sendPlainText,
+  timingSafeCompare
+} from '../_lib/httpSecurity.js';
 import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
 import { downloadWhatsAppMedia } from '../_lib/whatsappMedia.js';
 import { syncLeadWithSupabase } from '../_lib/supabaseLeads.js';
 import {
+  linkPendingPaymentPlanInSupabase,
   registerPaymentInSupabase,
   uploadPaymentProofToStorage,
   upsertAthleteInSupabase
@@ -87,113 +96,6 @@ function registerMessageIdOnce(messageId) {
 }
 
 /**
- * Comparación en tiempo constante (anti timing-attacks) usando digest SHA-256.
- */
-function timingSafeCompare(candidate, expected) {
-  if (typeof candidate !== 'string' || typeof expected !== 'string') {
-    return false;
-  }
-  if (candidate.length === 0 || expected.length === 0) {
-    return false;
-  }
-  const candidateHash = crypto.createHash('sha256').update(candidate, 'utf8').digest();
-  const expectedHash = crypto.createHash('sha256').update(expected, 'utf8').digest();
-  const hashesMatch = crypto.timingSafeEqual(candidateHash, expectedHash);
-  return hashesMatch && candidate.length === expected.length;
-}
-
-/**
- * Extrae parámetros de query soportando tanto URL cruda (hub.mode) como req.query de Vercel.
- */
-function getQueryParam(req, key) {
-  if (typeof req.url === 'string') {
-    try {
-      const parsedUrl = new URL(req.url, 'https://www.energyboxvzla.com');
-      const val = parsedUrl.searchParams.get(key);
-      if (val !== null) return val;
-    } catch {
-      // Fallback a req.query si req.url no es parseable
-    }
-  }
-  if (req.query && Object.prototype.hasOwnProperty.call(req.query, key)) {
-    const raw = req.query[key];
-    return Array.isArray(raw) ? raw[0] : raw;
-  }
-  return null;
-}
-
-function applySecurityHeaders(res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Frame-Options', 'DENY');
-}
-
-function sendText(res, statusCode, body) {
-  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  if (typeof res.status === 'function' && typeof res.send === 'function') {
-    return res.status(statusCode).send(body);
-  }
-  res.statusCode = statusCode;
-  return res.end(body);
-}
-
-function sendJson(res, statusCode, payload) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (typeof res.status === 'function' && typeof res.json === 'function') {
-    return res.status(statusCode).json(payload);
-  }
-  res.statusCode = statusCode;
-  return res.end(JSON.stringify(payload));
-}
-
-async function readRawBody(req) {
-  if (Buffer.isBuffer(req.rawBody)) {
-    if (req.rawBody.length > MAX_BODY_BYTES) {
-      throw new Error('PAYLOAD_TOO_LARGE');
-    }
-    return req.rawBody;
-  }
-
-  if (typeof req.rawBody === 'string') {
-    const buf = Buffer.from(req.rawBody, 'utf8');
-    if (buf.length > MAX_BODY_BYTES) {
-      throw new Error('PAYLOAD_TOO_LARGE');
-    }
-    return buf;
-  }
-
-  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
-    const chunks = [];
-    let totalBytes = 0;
-
-    for await (const chunk of req) {
-      const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      totalBytes += bufChunk.length;
-      if (totalBytes > MAX_BODY_BYTES) {
-        throw new Error('PAYLOAD_TOO_LARGE');
-      }
-      chunks.push(bufChunk);
-    }
-
-    if (chunks.length > 0) {
-      return Buffer.concat(chunks);
-    }
-  }
-
-  if (req.body !== undefined && req.body !== null) {
-    const serialized =
-      typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-    const buf = Buffer.from(serialized, 'utf8');
-    if (buf.length > MAX_BODY_BYTES) {
-      throw new Error('PAYLOAD_TOO_LARGE');
-    }
-    return buf;
-  }
-
-  return Buffer.alloc(0);
-}
-
-/**
  * Construye un resumen operativo sin datos personales (0 PII) para Vercel Runtime Logs.
  */
 function summarizeWebhookPayload(payload, signatureVerified) {
@@ -231,14 +133,14 @@ function summarizeWebhookPayload(payload, signatureVerified) {
  * Vercel Serverless Function: /api/webhook/whatsapp
  */
 export default async function handler(req, res) {
-  applySecurityHeaders(res);
+  applyApiSecurityHeaders(res);
 
   // 1. Handshake de verificación de Meta (GET)
   if (req.method === 'GET') {
     const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN;
     if (!expectedToken || expectedToken.trim() === '') {
       console.error('[WhatsApp Webhook] Error: WHATSAPP_VERIFY_TOKEN no está configurado.');
-      return sendText(res, 500, 'Server configuration error');
+      return sendPlainText(res, 500, 'Server configuration error');
     }
 
     const mode = getQueryParam(req, 'hub.mode');
@@ -251,10 +153,10 @@ export default async function handler(req, res) {
       challenge !== null &&
       timingSafeCompare(token, expectedToken.trim())
     ) {
-      return sendText(res, 200, String(challenge));
+      return sendPlainText(res, 200, String(challenge));
     }
 
-    return sendText(res, 403, 'Forbidden');
+    return sendPlainText(res, 403, 'Forbidden');
   }
 
   // 2. Recepción de eventos de WhatsApp Cloud API (POST)
@@ -268,7 +170,7 @@ export default async function handler(req, res) {
 
     let rawBody;
     try {
-      rawBody = await readRawBody(req);
+      rawBody = await readRawBody(req, MAX_BODY_BYTES);
     } catch (err) {
       if (err.message === 'PAYLOAD_TOO_LARGE') {
         return sendJson(res, 413, { ok: false, error: 'Payload Too Large' });
@@ -364,11 +266,27 @@ export default async function handler(req, res) {
                   state: dbSync.previousState,
                   selectedPlan: activePlan,
                   athlete: knownAthlete,
-                  pendingProofWithoutPlan: Boolean(cachedSession?.pendingProofWithoutPlan)
+                  pendingProofWithoutPlan: Boolean(
+                    cachedSession?.pendingProofWithoutPlan || dbSync.hasUnlinkedPendingPayment
+                  )
                 }
               : cachedSession
-                ? { ...cachedSession, selectedPlan: activePlan, athlete: knownAthlete }
-                : null;
+                ? {
+                    ...cachedSession,
+                    selectedPlan: activePlan,
+                    athlete: knownAthlete,
+                    pendingProofWithoutPlan: Boolean(
+                      cachedSession.pendingProofWithoutPlan || dbSync.hasUnlinkedPendingPayment
+                    )
+                  }
+                : dbSync.hasUnlinkedPendingPayment
+                  ? {
+                      state: 'menu_active',
+                      selectedPlan: activePlan,
+                      athlete: knownAthlete,
+                      pendingProofWithoutPlan: true
+                    }
+                  : null;
           } else if (dbSync.error) {
             leadsSyncFailed += 1;
             console.error('[WhatsApp Webhook] Error en Supabase sync:', dbSync.error);
@@ -567,12 +485,25 @@ export default async function handler(req, res) {
           knownAthlete?.cedula
         ) {
           const plan = PLAN_CATALOG[msg.intent];
+          let linkedPaymentId = null;
+          if (hasSupabaseCredentials) {
+            const linkRes = await linkPendingPaymentPlanInSupabase({
+              telefono: msg.from,
+              plan: msg.intent,
+              montoRefUsd: plan ? plan.usdRef : 0
+            });
+            if (linkRes.linked) {
+              linkedPaymentId = linkRes.paymentId;
+            }
+          }
+
+          const paymentRefSuffix = linkedPaymentId ? ` (Pago #${linkedPaymentId})` : '';
           const confirmPlanReply = {
             replyKind: 'comprobante_plan_vinculado',
             interactive: null,
             textFallback: createPlainTextPayload(
               msg.from,
-              `✅ ¡Listo, *${knownAthlete.nombreCompleto}*! Asociamos tu comprobante recibido al *${plan.label} (Ref $${plan.usdRef})* para verificación administrativa. ¡Nos vemos en el box! 💪🔥`,
+              `✅ ¡Listo, *${knownAthlete.nombreCompleto}*! Asociamos tu comprobante recibido${paymentRefSuffix} al *${plan.label} (Ref $${plan.usdRef})* para verificación administrativa. ¡Nos vemos en el box! 💪🔥`,
               false
             ),
             nextSessionState: 'coach_silent'
@@ -604,7 +535,9 @@ export default async function handler(req, res) {
                 firstName: msg.firstName,
                 athleteCedula: knownAthlete.cedula,
                 intent: msg.intent,
-                messagePreview: 'Confirmó plan de comprobante enviado previamente'
+                messagePreview: linkedPaymentId
+                  ? `Confirmó plan para Pago #${linkedPaymentId} enviado previamente`
+                  : 'Confirmó plan de comprobante enviado previamente'
               }).then((a) => {
                 if (a.alerted) coachAlertsSent += 1;
               })

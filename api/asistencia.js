@@ -12,10 +12,14 @@ import {
   verifyCoachSessionToken
 } from './_lib/coachAttendance.js';
 import {
+  applyApiSecurityHeaders,
   checkPersistentRateLimit,
   getClientIpHash,
+  getQueryParam,
   isAllowedOrigin,
-  resetPersistentRateLimit
+  readJsonBody,
+  resetPersistentRateLimit,
+  sendJson
 } from './_lib/httpSecurity.js';
 import {
   sendCoachAttendanceTelegramReport,
@@ -32,67 +36,6 @@ export function clearCoachLoginRateLimiter() {
   failedLoginBuckets.clear();
 }
 
-function applySecurityHeaders(res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-}
-
-function sendJson(res, statusCode, payload) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (typeof res.status === 'function' && typeof res.json === 'function') {
-    return res.status(statusCode).json(payload);
-  }
-  res.statusCode = statusCode;
-  return res.end(JSON.stringify(payload));
-}
-
-function getQueryParam(req, key) {
-  if (typeof req.url === 'string') {
-    try {
-      const parsed = new URL(req.url, 'https://www.energyboxvzla.com');
-      const v = parsed.searchParams.get(key);
-      if (v !== null) return v;
-    } catch {
-      // Fallback a req.query
-    }
-  }
-  if (req.query && Object.prototype.hasOwnProperty.call(req.query, key)) {
-    const raw = req.query[key];
-    return Array.isArray(raw) ? raw[0] : raw;
-  }
-  return null;
-}
-
-async function readJsonBody(req) {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
-    if (Buffer.byteLength(JSON.stringify(req.body), 'utf8') > MAX_BODY_BYTES) {
-      throw new Error('PAYLOAD_TOO_LARGE');
-    }
-    return req.body;
-  }
-  if (typeof req.body === 'string') {
-    if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-      throw new Error('PAYLOAD_TOO_LARGE');
-    }
-    return req.body ? JSON.parse(req.body) : {};
-  }
-  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
-    const chunks = [];
-    let total = 0;
-    for await (const chunk of req) {
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      total += buf.length;
-      if (total > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
-      chunks.push(buf);
-    }
-    const raw = Buffer.concat(chunks).toString('utf8');
-    return raw ? JSON.parse(raw) : {};
-  }
-  return {};
-}
-
 /**
  * Vercel Serverless Function: /api/asistencia
  * - GET: Requiere cookie HttpOnly firmada. Devuelve lista de atletas (0 teléfonos/finanzas).
@@ -100,7 +43,7 @@ async function readJsonBody(req) {
  *   descuento de clases por turno y reporte automático al Telegram del dueño.
  */
 export default async function handler(req, res) {
-  applySecurityHeaders(res);
+  applyApiSecurityHeaders(res, { referrerPolicy: 'no-referrer' });
 
   const signingSecret = getCoachSigningSecret();
   if (!signingSecret) {
@@ -167,7 +110,7 @@ export default async function handler(req, res) {
 
     let body;
     try {
-      body = await readJsonBody(req);
+      body = await readJsonBody(req, MAX_BODY_BYTES);
     } catch (err) {
       if (err.message === 'PAYLOAD_TOO_LARGE') {
         return sendJson(res, 413, { ok: false, message: 'Solicitud demasiado grande.' });

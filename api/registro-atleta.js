@@ -1,8 +1,11 @@
 import { validateAthleteRegistrationPayload } from './_lib/athleteProfile.js';
 import {
+  applyApiSecurityHeaders,
   checkPersistentRateLimit,
   getClientIpHash,
-  isAllowedOrigin
+  isAllowedOrigin,
+  readJsonBody,
+  sendJson
 } from './_lib/httpSecurity.js';
 import { saveFullAthleteProfileInSupabase } from './_lib/supabasePayments.js';
 import { sendCoachTelegramRegistrationAlert } from './_lib/telegramAlerts.js';
@@ -17,52 +20,6 @@ export function clearRegistrationRateLimiter() {
   ipBuckets.clear();
 }
 
-function applySecurityHeaders(res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-}
-
-function sendJson(res, statusCode, payload) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (typeof res.status === 'function' && typeof res.json === 'function') {
-    return res.status(statusCode).json(payload);
-  }
-  res.statusCode = statusCode;
-  return res.end(JSON.stringify(payload));
-}
-
-async function readJsonBody(req) {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
-    const size = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
-    if (size > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
-    return req.body;
-  }
-
-  if (typeof req.body === 'string') {
-    if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
-      throw new Error('PAYLOAD_TOO_LARGE');
-    }
-    return JSON.parse(req.body);
-  }
-
-  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
-    const chunks = [];
-    let total = 0;
-    for await (const chunk of req) {
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      total += buf.length;
-      if (total > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
-      chunks.push(buf);
-    }
-    const raw = Buffer.concat(chunks).toString('utf8');
-    return raw ? JSON.parse(raw) : {};
-  }
-
-  return {};
-}
-
 /**
  * Vercel Serverless Function: POST /api/registro-atleta
  * - Write-Only (0 retorno de PII ni lectura de perfiles previos -> 0 IDOR/Enumeración).
@@ -70,7 +27,7 @@ async function readJsonBody(req) {
  * - Honeypot oculto para bots automatizados y Rate Limiting por hash de IP.
  */
 export default async function handler(req, res) {
-  applySecurityHeaders(res);
+  applyApiSecurityHeaders(res, { referrerPolicy: 'strict-origin-when-cross-origin' });
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -105,7 +62,7 @@ export default async function handler(req, res) {
 
   let body;
   try {
-    body = await readJsonBody(req);
+    body = await readJsonBody(req, MAX_BODY_BYTES);
   } catch (err) {
     if (err.message === 'PAYLOAD_TOO_LARGE') {
       return sendJson(res, 413, { ok: false, message: 'Los datos enviados exceden el tamaño permitido.' });

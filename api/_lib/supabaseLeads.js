@@ -115,6 +115,7 @@ export async function syncLeadWithSupabase({
       previousState: typeof data?.previousState === 'string' ? data.previousState : null,
       nextState: typeof data?.nextState === 'string' ? data.nextState : 'menu_active',
       selectedPlan: typeof data?.selectedPlan === 'string' ? data.selectedPlan : '',
+      hasUnlinkedPendingPayment: Boolean(data?.hasUnlinkedPendingPayment),
       athleteRegistered,
       athlete: athleteRegistered
         ? {

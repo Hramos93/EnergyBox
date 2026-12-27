@@ -253,6 +253,58 @@ export async function registerPaymentInSupabase({
 }
 
 /**
+ * Sella el plan y monto exactos en el último comprobante `pendiente` enviado sin plan
+ * ("Foto primero, Plan después"), garantizando que nunca quede como `por_confirmar`
+ * aunque el atleta escriba `menú` antes de que administración apruebe el pago.
+ */
+export async function linkPendingPaymentPlanInSupabase({
+  telefono,
+  plan,
+  montoRefUsd = 0,
+  supabaseUrl = process.env.SUPABASE_URL,
+  supabaseSecretKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
+  fetchImpl = globalThis.fetch
+}) {
+  const baseOrigin = validateSupabaseOrigin(supabaseUrl);
+  const rawKey = typeof supabaseSecretKey === 'string' ? supabaseSecretKey.trim() : '';
+
+  if (!baseOrigin || !rawKey) {
+    return { linked: false, reason: 'MISSING_SUPABASE_CREDENTIALS' };
+  }
+
+  try {
+    const response = await fetchImpl(
+      `${baseOrigin}/rest/v1/rpc/link_latest_pending_payment_plan`,
+      {
+        method: 'POST',
+        headers: buildSupabaseHeaders(rawKey),
+        body: JSON.stringify({
+          p_telefono: String(telefono || '').replace(/\D/g, ''),
+          p_plan: String(plan || '').trim(),
+          p_monto_ref_usd: Number(montoRefUsd || 0)
+        }),
+        signal: AbortSignal.timeout(SUPABASE_PAYMENTS_TIMEOUT_MS)
+      }
+    );
+
+    if (!response.ok) {
+      return { linked: false, error: `SUPABASE_LINK_PLAN_HTTP_${response.status}` };
+    }
+
+    const data = await response.json();
+    return {
+      linked: Boolean(data?.linked),
+      paymentId: data?.paymentId ?? null,
+      plan: data?.plan || plan,
+      montoRefUsd: Number(data?.montoRefUsd || montoRefUsd || 0)
+    };
+  } catch (err) {
+    const code = err?.name === 'TimeoutError' ? 'SUPABASE_TIMEOUT' : 'SUPABASE_NETWORK_ERROR';
+    return { linked: false, error: code };
+  }
+}
+
+/**
  * Resuelve un pago desde Canal 1 (Telegram) cambiándolo de `pendiente` a
  * `verificado_en_banco` o `rechazado` de manera atómica e idempotente.
  */

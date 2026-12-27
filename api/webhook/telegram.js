@@ -1,9 +1,14 @@
-import crypto from 'node:crypto';
 import {
   buildPaymentApprovedWhatsAppMessage,
   buildPaymentRejectedWhatsAppMessage,
   sanitizeProfileFirstName
 } from '../_lib/botFlows.js';
+import {
+  applyApiSecurityHeaders,
+  readJsonBody,
+  sendJson,
+  timingSafeCompare
+} from '../_lib/httpSecurity.js';
 import { sendResolvedBotReply } from '../_lib/whatsappClient.js';
 import { resolvePaymentInSupabase } from '../_lib/supabasePayments.js';
 import {
@@ -16,58 +21,6 @@ import {
 
 const MAX_BODY_BYTES = 64 * 1024;
 const CALLBACK_REGEX = /^pay:(ok|ok_full|ask_no|no|back):(\d{1,12})$/;
-
-function applySecurityHeaders(res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Frame-Options', 'DENY');
-}
-
-function sendJson(res, statusCode, payload) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (typeof res.status === 'function' && typeof res.json === 'function') {
-    return res.status(statusCode).json(payload);
-  }
-  res.statusCode = statusCode;
-  return res.end(JSON.stringify(payload));
-}
-
-function timingSafeCompare(candidate, expected) {
-  if (typeof candidate !== 'string' || typeof expected !== 'string') {
-    return false;
-  }
-  if (candidate.length === 0 || expected.length === 0) {
-    return false;
-  }
-  const h1 = crypto.createHash('sha256').update(candidate, 'utf8').digest();
-  const h2 = crypto.createHash('sha256').update(expected, 'utf8').digest();
-  return crypto.timingSafeEqual(h1, h2) && candidate.length === expected.length;
-}
-
-async function readJsonBody(req) {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
-    const raw = JSON.stringify(req.body);
-    if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
-    return req.body;
-  }
-  if (typeof req.body === 'string') {
-    if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
-    return req.body ? JSON.parse(req.body) : {};
-  }
-  if (typeof req[Symbol.asyncIterator] === 'function' && !req.readableEnded) {
-    const chunks = [];
-    let total = 0;
-    for await (const chunk of req) {
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      total += buf.length;
-      if (total > MAX_BODY_BYTES) throw new Error('PAYLOAD_TOO_LARGE');
-      chunks.push(buf);
-    }
-    const raw = Buffer.concat(chunks).toString('utf8');
-    return raw ? JSON.parse(raw) : {};
-  }
-  return {};
-}
 
 function extractExistingUrlRow(message) {
   const keyboard = message?.reply_markup?.inline_keyboard;
@@ -89,7 +42,7 @@ function extractExistingUrlRow(message) {
  * - Cero PII en logs de Vercel.
  */
 export default async function handler(req, res) {
-  applySecurityHeaders(res);
+  applyApiSecurityHeaders(res);
 
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -110,7 +63,7 @@ export default async function handler(req, res) {
 
   let update;
   try {
-    update = await readJsonBody(req);
+    update = await readJsonBody(req, MAX_BODY_BYTES);
   } catch (err) {
     if (err.message === 'PAYLOAD_TOO_LARGE') {
       return sendJson(res, 413, { ok: false, error: 'Payload Too Large' });

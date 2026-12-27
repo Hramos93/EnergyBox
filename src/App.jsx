@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
 import WhatsAppFloatingButton from './components/WhatsAppFloatingButton';
+import {
+  BOX_INFO,
+  COACHES_PILARES,
+  DISCIPLINAS,
+  FAQS,
+  PLANES_PRECIOS,
+  TESTIMONIOS
+} from './data/gymData';
 import { trackWhatsAppLead } from './services/analytics';
 
 function isChristmasSeasonVET(now = new Date()) {
@@ -170,26 +178,13 @@ function App() {
         <div className="container">
           <h2 className="section-title">Nuestras <span className="text-highlight">Disciplinas</span></h2>
           <div className="disciplines-grid">
-            <div className="discipline-card">
-              <div className="card-icon">💪</div>
-              <h3>WODs</h3>
-              <p>Workout of the Day. Combinaciones diarias de alta intensidad para desafiar todos tus límites.</p>
-            </div>
-            <div className="discipline-card">
-              <div className="card-icon">🏋️‍♂️</div>
-              <h3>Weightlifting</h3>
-              <p>Técnica y fuerza pura. Mejora tus levantamientos olímpicos (Snatch y Clean & Jerk).</p>
-            </div>
-            <div className="discipline-card">
-              <div className="card-icon">🤸‍♀️</div>
-              <h3>Gymnastics</h3>
-              <p>Domina tu peso corporal. Desarrollo de core, equilibrio y movimientos gimnásticos.</p>
-            </div>
-            <div className="discipline-card">
-              <div className="card-icon">🏃‍♂️</div>
-              <h3>Endurance</h3>
-              <p>Aumenta tu capacidad aeróbica y resistencia cardiovascular para ir siempre un paso más allá.</p>
-            </div>
+            {DISCIPLINAS.map((item) => (
+              <div key={item.id} className="discipline-card">
+                <div className="card-icon">{item.icon}</div>
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -204,29 +199,20 @@ function App() {
 
           {/* Tarjetas de Pilares Técnicos y Coaches */}
           <div className="coaches-grid">
-            <div className="coach-card">
-              <div className="coach-avatar-icon">🏋️‍♂️</div>
-              <h3>Coaches Dedicados</h3>
-              <span className="coach-role">Técnica & Metodología</span>
-              <p>Especialistas en levantamiento olímpico y gimnasia funcional. Adaptamos las cargas y movimientos para que entrenes con 0% riesgo y 100% efectividad.</p>
-              <span className="coach-pill">✓ Escalabilidad Total</span>
-            </div>
-
-            <div className="coach-card coach-card-featured">
-              <div className="coach-avatar-icon">🤝</div>
-              <h3>Comunidad Sin Egos</h3>
-              <span className="coach-role">El Box de Guarenas</span>
-              <p>Celebramos tanto al que levanta 100 kg como al que logra su primera flexión. En Las Clavellinas todos nos apoyamos para no abandonar.</p>
-              <span className="coach-pill coach-pill-gold">✓ Ambiente Inclusivo</span>
-            </div>
-
-            <div className="coach-card">
-              <div className="coach-avatar-icon">🛡️</div>
-              <h3>Salud Articular Primero</h3>
-              <span className="coach-role">Prevención de Lesiones</span>
-              <p>Priorizamos la biomecánica correcta antes de la intensidad. Queremos que desarrolles fuerza y salud sostenible a lo largo de los años.</p>
-              <span className="coach-pill">✓ Supervisión en Cada Rep</span>
-            </div>
+            {COACHES_PILARES.map((pilar) => (
+              <div
+                key={pilar.id}
+                className={pilar.featured ? 'coach-card coach-card-featured' : 'coach-card'}
+              >
+                <div className="coach-avatar-icon">{pilar.icon}</div>
+                <h3>{pilar.title}</h3>
+                <span className="coach-role">{pilar.role}</span>
+                <p>{pilar.description}</p>
+                <span className={pilar.featured ? 'coach-pill coach-pill-gold' : 'coach-pill'}>
+                  {pilar.pill}
+                </span>
+              </div>
+            ))}
           </div>
 
           {/* Testimonios Reales de Atletas */}
@@ -237,47 +223,19 @@ function App() {
             <p className="testimonials-subheading">Historias reales de personas que empezaron desde cero en Las Clavellinas</p>
 
             <div className="testimonials-grid">
-              <div className="testimonial-card">
-                <div className="testimonial-stars">⭐⭐⭐⭐⭐</div>
-                <p className="testimonial-text">
-                  "Tenía años sin hacer deporte y me daba miedo el CrossFit por temor a lesionarme. En Energy Box los entrenadores me enseñaron paso a paso desde el primer día. ¡Hoy es mi mejor momento del día!"
-                </p>
-                <div className="testimonial-author-box">
-                  <div className="author-avatar">MG</div>
-                  <div className="author-info">
-                    <strong>Mariana Gómez</strong>
-                    <span>Atleta activa &bull; Turno Mañana</span>
+              {TESTIMONIOS.map((testimonio) => (
+                <div key={testimonio.id} className="testimonial-card">
+                  <div className="testimonial-stars">{testimonio.stars}</div>
+                  <p className="testimonial-text">{testimonio.quote}</p>
+                  <div className="testimonial-author-box">
+                    <div className="author-avatar">{testimonio.avatar}</div>
+                    <div className="author-info">
+                      <strong>{testimonio.author}</strong>
+                      <span>{testimonio.detail}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <div className="testimonial-card">
-                <div className="testimonial-stars">⭐⭐⭐⭐⭐</div>
-                <p className="testimonial-text">
-                  "El compañerismo en Las Clavellinas es increíble. Los coaches tienen una paciencia de oro y el turno de la noche me queda perfecto después de salir del trabajo. 100% recomendado."
-                </p>
-                <div className="testimonial-author-box">
-                  <div className="author-avatar">CR</div>
-                  <div className="author-info">
-                    <strong>Carlos Rodríguez</strong>
-                    <span>Atleta activo &bull; Turno Noche</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="testimonial-card">
-                <div className="testimonial-stars">⭐⭐⭐⭐⭐</div>
-                <p className="testimonial-text">
-                  "El ambiente es súper sano, las instalaciones están impecables y las tarifas a tasa oficial BCV son completamente claras y justas. No cambio Energy Box por nada."
-                </p>
-                <div className="testimonial-author-box">
-                  <div className="author-avatar">EP</div>
-                  <div className="author-info">
-                    <strong>Elena Pacheco</strong>
-                    <span>Atleta activa &bull; Principiante</span>
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
 
             <div className="community-instagram-callout">
@@ -365,93 +323,46 @@ function App() {
               </p>
 
               <div className="pricing-cards-wrapper">
-                {/* Plan 3 Clases */}
-                <article className="pricing-card">
-                  <div className="pricing-card-header">
-                    <h4>Plan 3 Clases</h4>
-                    <span className="pricing-tag">Vigencia: 10 Días Continuos</span>
-                  </div>
-                  <div className="pricing-amount">
-                    <span className="price-currency">Ref</span>
-                    <span className="price-val">$7</span>
-                    <span className="price-frequency">/ 3 clases</span>
-                  </div>
-                  <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
-                  <ul className="pricing-features">
-                    <li>✓ 3 clases descontables por asistencia</li>
-                    <li>✓ Vigencia de 10 días continuos</li>
-                    <li>✓ Tú eliges qué días Lun–Vie asistir</li>
-                    <li>✓ Calentamiento, técnica y WOD guiado</li>
-                  </ul>
-                  <a
-                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%203%20Clases%20(Ref%20$7)%20en%20Energy%20Box"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_3_clases', 'Plan-3-Clases')}
+                {PLANES_PRECIOS.map((plan) => (
+                  <article
+                    key={plan.id}
+                    className={
+                      plan.featured ? 'pricing-card pricing-card-featured' : 'pricing-card'
+                    }
                   >
-                    Elegir Plan 3 Clases
-                  </a>
-                </article>
-
-                {/* Plan 12 Clases (Destacado) */}
-                <article className="pricing-card pricing-card-featured">
-                  <div className="featured-ribbon">🔥 Más Popular &bull; Mejor Hábito</div>
-                  <div className="pricing-card-header">
-                    <h4>Plan 12 Clases</h4>
-                    <span className="pricing-tag featured-tag">Vigencia: 35 Días (1 Mes + 5 Días)</span>
-                  </div>
-                  <div className="pricing-amount">
-                    <span className="price-currency">Ref</span>
-                    <span className="price-val">$25</span>
-                    <span className="price-frequency">/ 12 clases</span>
-                  </div>
-                  <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
-                  <ul className="pricing-features">
-                    <li>✓ 12 clases descontables por asistencia</li>
-                    <li>✓ 35 días de vigencia (incluye 5 días extra)</li>
-                    <li>✓ Flexibilidad total de días Lun–Vie</li>
-                    <li>✓ Seguimiento de tu avance y escalabilidad</li>
-                  </ul>
-                  <a
-                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%2012%20Clases%20(Ref%20$25)%20en%20Energy%20Box"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-primary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_12_clases', 'Plan-12-Clases')}
-                  >
-                    Inscribirme en 12 Clases
-                  </a>
-                </article>
-
-                {/* Plan 16 Clases */}
-                <article className="pricing-card">
-                  <div className="pricing-card-header">
-                    <h4>Plan 16 Clases</h4>
-                    <span className="pricing-tag">Vigencia: 35 Días &bull; Mayor Avance</span>
-                  </div>
-                  <div className="pricing-amount">
-                    <span className="price-currency">Ref</span>
-                    <span className="price-val">$30</span>
-                    <span className="price-frequency">/ 16 clases</span>
-                  </div>
-                  <p className="pricing-bcv-note">Facturado a Tasa BCV del día</p>
-                  <ul className="pricing-features">
-                    <li>✓ 16 clases descontables por asistencia</li>
-                    <li>✓ 35 días de vigencia (incluye 5 días extra)</li>
-                    <li>✓ Progreso acelerado en fuerza y cardio</li>
-                    <li>✓ Mejor valor por clase del Box</li>
-                  </ul>
-                  <a
-                    href="https://wa.me/584149147288?text=Hola!%20Me%20interesa%20inscribirme%20en%20el%20Plan%2016%20Clases%20(Ref%20$30)%20en%20Energy%20Box"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary btn-block btn-pricing-action"
-                    onClick={() => trackWhatsAppLead('pricing_card_16_clases', 'Plan-16-Clases')}
-                  >
-                    Inscribirme en 16 Clases
-                  </a>
-                </article>
+                    {plan.ribbon && <div className="featured-ribbon">{plan.ribbon}</div>}
+                    <div className="pricing-card-header">
+                      <h4>{plan.name}</h4>
+                      <span className={plan.featured ? 'pricing-tag featured-tag' : 'pricing-tag'}>
+                        {plan.tag}
+                      </span>
+                    </div>
+                    <div className="pricing-amount">
+                      <span className="price-currency">Ref</span>
+                      <span className="price-val">{plan.priceVal}</span>
+                      <span className="price-frequency">{plan.frequency}</span>
+                    </div>
+                    <p className="pricing-bcv-note">{plan.bcvNote}</p>
+                    <ul className="pricing-features">
+                      {plan.features.map((feat) => (
+                        <li key={feat}>✓ {feat}</li>
+                      ))}
+                    </ul>
+                    <a
+                      href={plan.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={
+                        plan.featured
+                          ? 'btn btn-primary btn-block btn-pricing-action'
+                          : 'btn btn-secondary btn-block btn-pricing-action'
+                      }
+                      onClick={() => trackWhatsAppLead(plan.analyticsSource, plan.analyticsPlan)}
+                    >
+                      {plan.ctaText}
+                    </a>
+                  </article>
+                ))}
               </div>
             </div>
           </div>
@@ -485,30 +396,14 @@ function App() {
         <div className="container faq-container">
           <h2 id="faq-heading" className="section-title">Preguntas <span className="text-highlight">Frecuentes</span></h2>
           <div className="faq-accordion">
-            <details>
-              <summary>¿Cómo funcionan los planes por clases y cuántos días duran?</summary>
-              <div className="faq-content">
-                <p>Tus clases se descuentan únicamente por cada día que asistes a entrenar, por lo que tú eliges libremente qué días venir de lunes a viernes. El <strong>Plan 3 Clases</strong> tiene <strong>10 días continuos</strong> de vigencia, y los <strong>Planes de 12 y 16 Clases</strong> incluyen <strong>35 días continuos</strong> (1 mes más 5 días extra de holgura para cualquier imprevisto).</p>
-              </div>
-            </details>
-            <details>
-              <summary>¿Necesito tener experiencia previa para unirme?</summary>
-              <div className="faq-content">
-                <p>No, nuestras clases son adaptables a cualquier nivel. Nuestros coaches te guiarán paso a paso, desde los fundamentos básicos hasta movimientos más complejos cuando estés listo.</p>
-              </div>
-            </details>
-            <details>
-              <summary>¿Qué equipo necesito llevar?</summary>
-              <div className="faq-content">
-                <p>Solo necesitas ropa deportiva cómoda, zapatos deportivos (preferiblemente de suela plana), buena hidratación y una toalla. Todo el equipamiento de entrenamiento lo ponemos nosotros.</p>
-              </div>
-            </details>
-            <details>
-              <summary>¿Tengo una lesión antigua, puedo entrenar?</summary>
-              <div className="faq-content">
-                <p>Siempre y cuando tengas aprobación de tu médico, sí. Es fundamental que informes a nuestros coaches sobre cualquier condición o lesión antes de iniciar. Ellos adaptarán (escalarán) los ejercicios para que entrenes de forma segura.</p>
-              </div>
-            </details>
+            {FAQS.map((faq) => (
+              <details key={faq.id}>
+                <summary>{faq.question}</summary>
+                <div className="faq-content">
+                  <p>{faq.answer}</p>
+                </div>
+              </details>
+            ))}
           </div>
         </div>
       </section>
@@ -520,19 +415,19 @@ function App() {
             <img src="/assets/logo.png" alt="Energy Box Logo Footer" className="footer-logo" width="160" height="60" />
             <p>Supera tus límites con la mejor comunidad de fitness.</p>
             <div className="company-details">
-              <p><strong>Energy Box C.A. - Guarenas</strong></p>
-              <p><strong>RIF:</strong> J-504118702</p>
-              <p><strong>Asistente 24/7:</strong> 0414-9147288</p>
-              <p><strong>Coaches / Recepción:</strong> 0416-7130325</p>
+              <p><strong>{BOX_INFO.name} - Guarenas</strong></p>
+              <p><strong>RIF:</strong> {BOX_INFO.rif}</p>
+              <p><strong>Asistente 24/7:</strong> {BOX_INFO.assistantPhoneDisplay}</p>
+              <p><strong>Coaches / Recepción:</strong> {BOX_INFO.phoneDisplay}</p>
               <p>
                 <strong>Comunidad:</strong>{' '}
                 <a
-                  href="https://www.instagram.com/energy.box1/"
+                  href={BOX_INFO.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="footer-legal-link"
                 >
-                  Instagram @energy.box1
+                  Instagram {BOX_INFO.instagramHandle}
                 </a>
               </p>
             </div>
