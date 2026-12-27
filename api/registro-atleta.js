@@ -1,12 +1,15 @@
-import crypto from 'node:crypto';
 import { validateAthleteRegistrationPayload } from './_lib/athleteProfile.js';
+import {
+  checkPersistentRateLimit,
+  getClientIpHash,
+  isAllowedOrigin
+} from './_lib/httpSecurity.js';
 import { saveFullAthleteProfileInSupabase } from './_lib/supabasePayments.js';
 import { sendCoachTelegramRegistrationAlert } from './_lib/telegramAlerts.js';
 
 const MAX_BODY_BYTES = 16 * 1024; // 16 KB tope estricto anti-DoS
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutos
+const RATE_LIMIT_WINDOW_SECONDS = 10 * 60; // 10 minutos
 const RATE_LIMIT_MAX_REQUESTS = 8;
-const MAX_RATE_BUCKETS = 500;
 
 const ipBuckets = new Map();
 
@@ -28,57 +31,6 @@ function sendJson(res, statusCode, payload) {
   }
   res.statusCode = statusCode;
   return res.end(JSON.stringify(payload));
-}
-
-function isAllowedOrigin(req) {
-  const fetchSite = String(req.headers?.['sec-fetch-site'] || '').toLowerCase();
-  if (fetchSite === 'cross-site') {
-    return false;
-  }
-
-  const origin = req.headers?.origin;
-  if (!origin) {
-    return true;
-  }
-
-  try {
-    const parsed = new URL(origin);
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'www.energyboxvzla.com' ||
-      host === 'energyboxvzla.com' ||
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host.endsWith('.vercel.app')
-    ) {
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-function checkRateLimit(req, now = Date.now()) {
-  const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  const realIp = forwarded || req.socket?.remoteAddress || 'local';
-  const ipHash = crypto.createHash('sha256').update(realIp, 'utf8').digest('hex').slice(0, 24);
-
-  const existing = ipBuckets.get(ipHash);
-  if (!existing || now - existing.windowStart > RATE_LIMIT_WINDOW_MS) {
-    if (!ipBuckets.has(ipHash) && ipBuckets.size >= MAX_RATE_BUCKETS) {
-      const oldestKey = ipBuckets.keys().next().value;
-      ipBuckets.delete(oldestKey);
-    }
-    ipBuckets.set(ipHash, { count: 1, windowStart: now });
-    return true;
-  }
-
-  if (existing.count >= RATE_LIMIT_MAX_REQUESTS) {
-    return false;
-  }
-  existing.count += 1;
-  return true;
 }
 
 async function readJsonBody(req) {
@@ -134,7 +86,17 @@ export default async function handler(req, res) {
     return sendJson(res, 415, { ok: false, error: 'Unsupported Media Type' });
   }
 
-  if (!checkRateLimit(req)) {
+  const ipHash = getClientIpHash(req);
+  const rateState = await checkPersistentRateLimit({
+    scope: 'athlete_reg',
+    ipHash,
+    windowSeconds: RATE_LIMIT_WINDOW_SECONDS,
+    maxAttempts: RATE_LIMIT_MAX_REQUESTS,
+    increment: true,
+    localMap: ipBuckets
+  });
+
+  if (!rateState.allowed) {
     return sendJson(res, 429, {
       ok: false,
       message: 'Demasiados intentos seguidos. Espera unos minutos e intenta nuevamente.'

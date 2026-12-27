@@ -54,6 +54,65 @@ export function normalizeAllowedMime(rawMime) {
 }
 
 /**
+ * Inspecciona los primeros bytes reales (Magic Bytes) del archivo descargado
+ * para garantizar que el contenido binario sea auténticamente JPG, PNG, WEBP o PDF,
+ * bloqueando ejecutables (.exe), scripts HTML/SVG o ZIPs renombrados.
+ */
+export function detectMagicBytesMime(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.byteLength < 5) {
+    return null;
+  }
+
+  // 1. JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { mimeType: 'image/jpeg', ext: 'jpg' };
+  }
+
+  // 2. PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer.byteLength >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return { mimeType: 'image/png', ext: 'png' };
+  }
+
+  // 3. PDF: %PDF- (25 50 44 46 2D)
+  if (
+    buffer[0] === 0x25 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x44 &&
+    buffer[3] === 0x46 &&
+    buffer[4] === 0x2d
+  ) {
+    return { mimeType: 'application/pdf', ext: 'pdf' };
+  }
+
+  // 4. WEBP: "RIFF" (bytes 0..3) + "WEBP" (bytes 8..11)
+  if (
+    buffer.byteLength >= 12 &&
+    buffer[0] === 0x52 &&
+    buffer[1] === 0x49 &&
+    buffer[2] === 0x46 &&
+    buffer[3] === 0x46 &&
+    buffer[8] === 0x57 &&
+    buffer[9] === 0x45 &&
+    buffer[10] === 0x42 &&
+    buffer[11] === 0x50
+  ) {
+    return { mimeType: 'image/webp', ext: 'webp' };
+  }
+
+  return null;
+}
+
+/**
  * Consulta la URL temporal del archivo en Meta Graph API y descarga sus bytes validados.
  */
 export async function downloadWhatsAppMedia({
@@ -129,11 +188,16 @@ export async function downloadWhatsAppMedia({
       return { downloaded: false, error: 'MEDIA_TOO_LARGE' };
     }
 
+    const verifiedMagic = detectMagicBytesMime(buffer);
+    if (!verifiedMagic) {
+      return { downloaded: false, error: 'INVALID_MEDIA_MAGIC_BYTES' };
+    }
+
     return {
       downloaded: true,
       buffer,
-      mimeType: allowed.mimeType,
-      ext: allowed.ext,
+      mimeType: verifiedMagic.mimeType,
+      ext: verifiedMagic.ext,
       byteLength: buffer.byteLength
     };
   } catch (err) {

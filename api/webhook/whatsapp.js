@@ -414,15 +414,16 @@ export default async function handler(req, res) {
             });
           }
 
-          // Si el archivo supera 5 MB o tiene formato inválido, avisar con claridad
+          // Si el archivo supera 5 MB, tiene formato inválido o falla validación de Magic Bytes, avisar con claridad
           if (
             mediaRes.error === 'MEDIA_TOO_LARGE' ||
-            mediaRes.error === 'UNSUPPORTED_MEDIA_MIME'
+            mediaRes.error === 'UNSUPPORTED_MEDIA_MIME' ||
+            mediaRes.error === 'INVALID_MEDIA_MAGIC_BYTES'
           ) {
             const friendlyError =
               mediaRes.error === 'MEDIA_TOO_LARGE'
                 ? '⚠️ El archivo enviado supera el límite de *5 MB*. Por favor envía una captura de pantalla normal en imagen (JPG o PNG) para registrar tu pago.'
-                : '⚠️ Formato no compatible. Por favor envía tu comprobante como *imagen (foto/captura)* o documento *PDF*.';
+                : '⚠️ El archivo enviado no pudo verificarse como una imagen o PDF válido. Por favor envía tu comprobante como *captura de pantalla (JPG o PNG)* o documento *PDF* auténtico.';
 
             const errTasks = [];
             if (hasGraphCredentials) {

@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { getVenezuelaDateString } from './_lib/botFlows.js';
 import {
   VALID_ATTENDANCE_SHIFTS,
@@ -13,13 +12,20 @@ import {
   verifyCoachSessionToken
 } from './_lib/coachAttendance.js';
 import {
+  checkPersistentRateLimit,
+  getClientIpHash,
+  isAllowedOrigin,
+  resetPersistentRateLimit
+} from './_lib/httpSecurity.js';
+import {
   sendCoachAttendanceTelegramReport,
   sendCoachSecurityAlertTelegram
 } from './_lib/telegramAlerts.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutos
+const LOGIN_WINDOW_SECONDS = 15 * 60; // 15 minutos
 const MAX_FAILED_LOGINS = 5;
+const ALERT_FAILED_THRESHOLD = 3;
 const failedLoginBuckets = new Map();
 
 export function clearCoachLoginRateLimiter() {
@@ -40,61 +46,6 @@ function sendJson(res, statusCode, payload) {
   }
   res.statusCode = statusCode;
   return res.end(JSON.stringify(payload));
-}
-
-function isAllowedOrigin(req) {
-  const fetchSite = String(req.headers?.['sec-fetch-site'] || '').toLowerCase();
-  if (fetchSite === 'cross-site') return false;
-
-  const origin = req.headers?.origin;
-  if (!origin) return true;
-
-  try {
-    const host = new URL(origin).hostname.toLowerCase();
-    return (
-      host === 'www.energyboxvzla.com' ||
-      host === 'energyboxvzla.com' ||
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host.endsWith('.vercel.app')
-    );
-  } catch {
-    return false;
-  }
-}
-
-function getIpHash(req) {
-  const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = forwarded || req.socket?.remoteAddress || 'local';
-  return crypto.createHash('sha256').update(ip, 'utf8').digest('hex').slice(0, 24);
-}
-
-function isIpLockedOut(ipHash, now = Date.now()) {
-  const entry = failedLoginBuckets.get(ipHash);
-  if (!entry) return false;
-  if (now - entry.windowStart > LOGIN_WINDOW_MS) {
-    failedLoginBuckets.delete(ipHash);
-    return false;
-  }
-  return entry.count >= MAX_FAILED_LOGINS;
-}
-
-function recordFailedLoginAttempt(ipHash, now = Date.now()) {
-  const entry = failedLoginBuckets.get(ipHash);
-  if (!entry || now - entry.windowStart > LOGIN_WINDOW_MS) {
-    if (!failedLoginBuckets.has(ipHash) && failedLoginBuckets.size >= 500) {
-      failedLoginBuckets.delete(failedLoginBuckets.keys().next().value);
-    }
-    const fresh = { count: 1, windowStart: now, alerted: false };
-    failedLoginBuckets.set(ipHash, fresh);
-    return fresh;
-  }
-  entry.count += 1;
-  return entry;
-}
-
-function clearFailedLoginAttempts(ipHash) {
-  failedLoginBuckets.delete(ipHash);
 }
 
 function getQueryParam(req, key) {
@@ -234,8 +185,17 @@ export default async function handler(req, res) {
 
     // B) Iniciar sesión con clave individual por entrenador
     if (action === 'login') {
-      const ipHash = getIpHash(req);
-      if (isIpLockedOut(ipHash)) {
+      const ipHash = getClientIpHash(req);
+      const lockCheck = await checkPersistentRateLimit({
+        scope: 'coach_login',
+        ipHash,
+        windowSeconds: LOGIN_WINDOW_SECONDS,
+        maxAttempts: MAX_FAILED_LOGINS,
+        increment: false,
+        localMap: failedLoginBuckets
+      });
+
+      if (!lockCheck.allowed) {
         return sendJson(res, 429, {
           ok: false,
           message: 'Acceso bloqueado temporalmente por seguridad (15 min).'
@@ -254,14 +214,21 @@ export default async function handler(req, res) {
           });
         }
 
-        const attemptState = recordFailedLoginAttempt(ipHash);
+        const attemptState = await checkPersistentRateLimit({
+          scope: 'coach_login',
+          ipHash,
+          windowSeconds: LOGIN_WINDOW_SECONDS,
+          maxAttempts: MAX_FAILED_LOGINS,
+          increment: true,
+          alertThreshold: ALERT_FAILED_THRESHOLD,
+          localMap: failedLoginBuckets
+        });
+
         if (
-          attemptState.count >= 3 &&
-          !attemptState.alerted &&
+          attemptState.shouldAlert &&
           process.env.TELEGRAM_BOT_TOKEN &&
           process.env.TELEGRAM_CHAT_ID
         ) {
-          attemptState.alerted = true;
           await sendCoachSecurityAlertTelegram({
             attemptedCoach: coach,
             failedAttempts: attemptState.count
@@ -274,7 +241,11 @@ export default async function handler(req, res) {
         });
       }
 
-      clearFailedLoginAttempts(ipHash);
+      await resetPersistentRateLimit({
+        scope: 'coach_login',
+        ipHash,
+        localMap: failedLoginBuckets
+      });
       const token = createCoachSessionToken(check.coach, signingSecret);
       res.setHeader('Set-Cookie', buildCoachSessionCookie(token));
 
