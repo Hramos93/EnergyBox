@@ -14,7 +14,7 @@ const VE_PHONE_STRIP_REGEX = /(?:\+?58[-\s.]?)?0?4(?:12|14|16|24|26)[-\s.]?\d{3}
 
 export const COACH_WHATSAPP_NUMBER = '584167130325';
 export const CHRISTMAS_BREAK_START_VET = '2026-12-19';
-export const CHRISTMAS_BREAK_END_VET = '2027-01-04';
+export const CHRISTMAS_BREAK_END_VET = '2027-01-10';
 
 export const BUTTON_IDS = {
   HORARIOS: 'EB_OPT_1_HORARIOS',
@@ -86,12 +86,12 @@ export function getVenezuelaDateString(now = new Date()) {
 
   const year = parts.find((p) => p.type === 'year')?.value || '2027';
   const month = parts.find((p) => p.type === 'month')?.value || '01';
-  const day = parts.find((p) => p.type === 'day')?.value || '05';
+  const day = parts.find((p) => p.type === 'day')?.value || '11';
   return `${year}-${month}-${day}`;
 }
 
 /**
- * Determina si está activa la Temporada Navideña (19 dic 2026 al 4 ene 2027 inclusive, hora VET).
+ * Determina si está activa la Temporada Navideña (19 dic 2026 al 10 ene 2027 inclusive, hora VET).
  */
 export function isChristmasBreakActive(now = new Date()) {
   const envOverride = (process.env.SEASONAL_MODE || '').trim().toLowerCase();
@@ -494,7 +494,7 @@ export function createPlainTextPayload(to, bodyText, previewUrl = false) {
 }
 
 /**
- * Texto base de bienvenida Nivel 1 (adapta automáticamente aviso navideño hasta el 4 de enero).
+ * Texto base de bienvenida Nivel 1 (adapta automáticamente aviso navideño hasta el 10 de enero).
  */
 export function buildWelcomeBodyText(firstName = '', options = {}) {
   const greetingName = firstName ? ` ${firstName}` : '';
@@ -504,7 +504,7 @@ export function buildWelcomeBodyText(firstName = '', options = {}) {
     return (
       `¡Hola${greetingName}! 👋🎄 Bienvenido a *Energy Box* 🏋️‍♂️🔥\n` +
       `Tu box de CrossFit y Entrenamiento Funcional en *Las Clavellinas, Guarenas*.\n\n` +
-      `✨ *Temporada Navideña:* Estamos en receso hasta el *4 de enero* y regresamos con todo el *Lunes 5 de enero*. Recuerda que tu *1ª Clase de Prueba es GRATIS* y ya puedes dejar apartado tu cupo de reapertura.\n\n` +
+      `✨ *Temporada Navideña:* Estamos en receso hasta el *10 de enero* y regresamos con todo el *Lunes 11 de enero*. Recuerda que tu *1ª Clase de Prueba es GRATIS* y ya puedes dejar apartado tu cupo de reapertura.\n\n` +
       `¿En qué podemos ayudarte hoy?\n` +
       `📍 *Horario y ubicación* en Las Clavellinas\n` +
       `💪 *Planes y precios* (Tasa BCV)\n` +
@@ -544,7 +544,7 @@ export function buildWelcomeTextFallbackMessage(to, firstName = '', options = {}
  */
 export function buildHorarioUbicacionBodyText(options = {}) {
   const seasonalPrefix = isChristmasBreakActive(options.now)
-    ? `🎄 *Aviso Navideño:* En pausa hasta el *4 de enero*. Retomamos todos nuestros turnos el *Lunes 5 de enero*.\n\n`
+    ? `🎄 *Aviso Navideño:* En pausa hasta el *10 de enero*. Retomamos todos nuestros turnos el *Lunes 11 de enero*.\n\n`
     : '';
 
   return (
@@ -854,7 +854,7 @@ export function buildPaymentApprovedWhatsAppMessage(
   const idLine = cedula ? `• *Cédula:* ${cedula}\n` : '';
   const refLine = paymentId ? `• *Recibo interno:* #${paymentId}\n` : '';
   const seasonalLine = isChristmasBreakActive(now)
-    ? `\n🎄 *Vigencia de Reapertura:* Tu membresía inicia a partir del *Lunes 5 de enero* (regreso de nuestra pausa navideña).\n`
+    ? `\n🎄 *Vigencia de Reapertura:* Tu membresía inicia a partir del *Lunes 11 de enero* (regreso de nuestra pausa navideña).\n`
     : '';
 
   const body =
@@ -972,7 +972,7 @@ export function buildClaseGratisBodyText(firstName = '', options = {}) {
   if (isChristmasBreakActive(options.now)) {
     return (
       `¡Vamos con todo${namePart}! 🔥🎄\n\n` +
-      `Estamos en pausa navideña hasta el *4 de enero*, pero ya abrimos la *Lista Prioritaria de Reapertura (Lunes 5 de Enero)*. Tu *1ª Clase de Prueba es 100% GRATIS* y adaptada a tu ritmo desde cero.\n\n` +
+      `Estamos en pausa navideña hasta el *10 de enero*, pero ya abrimos la *Lista Prioritaria de Reapertura (Lunes 11 de Enero)*. Tu *1ª Clase de Prueba es 100% GRATIS* y adaptada a tu ritmo desde cero.\n\n` +
       `📍 *Sede:* Las Clavellinas, Guarenas (al lado de la cancha techada).\n\n` +
       `Para generarte tu *Pase de Clase Gratis de Enero*, toca en qué turno prefieres entrenar:\n` +
       `🌅 *Mañana:* 6:30 AM o 7:30 AM\n` +
@@ -994,7 +994,7 @@ export function buildClaseGratisInteractiveMessage(to, firstName = '', options =
   return createInteractiveButtonsPayload({
     to,
     headerText: isChristmasBreakActive(options.now)
-      ? '🎄 Cupo Reapertura 5 de Enero'
+      ? '🎄 Cupo Reapertura 11 de Enero'
       : '🔥 Agenda tu 1ª Clase Gratis',
     bodyText: buildClaseGratisBodyText(firstName, options),
     footerText: 'Elige tu turno en 1 toque 👇',
@@ -1022,7 +1022,7 @@ export function buildFreeTrialPassMessage(
     : 'Tarde / Noche (6:30 PM o 7:30 PM)';
   const shiftShort = isMorning ? 'Turno Mañana (6:30/7:30 AM)' : 'Turno Tarde/Noche (6:30/7:30 PM)';
   const athleteLabel = firstName || 'Invitado/a';
-  const reopenTag = christmasActive ? ' (Lista Prioritaria Reapertura Lunes 5 de Enero)' : '';
+  const reopenTag = christmasActive ? ' (Lista Prioritaria Reapertura Lunes 11 de Enero)' : '';
 
   const coachMessage = firstName
     ? `Hola Coach Energy Box! Soy ${firstName}, ya registré mi Pase de 1ra Clase Gratis${reopenTag} para el ${shiftShort} y quiero confirmar mi cupo 💪`
@@ -1033,11 +1033,11 @@ export function buildFreeTrialPassMessage(
   )}`;
 
   const validityLine = christmasActive
-    ? `🎄 *Vigencia:* Lista Prioritaria de Reapertura — *Desde el Lunes 5 de Enero* _(en pausa navideña hasta el 4 de ene)_.\n`
+    ? `🎄 *Vigencia:* Lista Prioritaria de Reapertura — *Desde el Lunes 11 de Enero* _(en pausa navideña hasta el 10 de ene)_.\n`
     : '';
 
   const closingStepText = christmasActive
-    ? `Toca este enlace directo al WhatsApp de nuestro Coach para dejar apartado tu cupo en la semana de reapertura (desde el lunes 5 de enero):`
+    ? `Toca este enlace directo al WhatsApp de nuestro Coach para dejar apartado tu cupo en la semana de reapertura (desde el lunes 11 de enero):`
     : `Toca este enlace directo al WhatsApp de nuestro Coach para confirmar el día exacto en que nos visitas:`;
 
   const body =

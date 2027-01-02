@@ -20,9 +20,9 @@ function isChristmasSeasonVET(now = new Date()) {
     }).formatToParts(now);
     const y = parts.find((p) => p.type === 'year')?.value || '2027';
     const m = parts.find((p) => p.type === 'month')?.value || '01';
-    const d = parts.find((p) => p.type === 'day')?.value || '05';
+    const d = parts.find((p) => p.type === 'day')?.value || '11';
     const vetDate = `${y}-${m}-${d}`;
-    return vetDate >= '2026-12-19' && vetDate <= '2027-01-04';
+    return vetDate >= '2026-12-19' && vetDate <= '2027-01-10';
   } catch {
     return false;
   }
@@ -55,13 +55,13 @@ function App() {
     <>
       {/* Header Unificado Fijo */}
       <div className="site-header-fixed">
-        {/* Barra de Bienvenida Superior - Adapta automáticamente Temporada Navideña hasta el 4 de Enero */}
+        {/* Barra de Bienvenida Superior - Adapta automáticamente Temporada Navideña hasta el 10 de Enero */}
         <div className="top-notice-bar">
           {christmasBreakActive ? (
             <>
               <span>
-                🎄 <strong>Receso Navideño hasta el 4 de Ene</strong> &bull;{' '}
-                <strong>Tu 1ª Clase de Prueba es Gratis</strong> (Reapertura Lunes 5 de Ene) &bull; Todos los niveles en Las Clavellinas
+                🎄 <strong>Receso Navideño hasta el 10 de Ene</strong> &bull;{' '}
+                <strong>Tu 1ª Clase de Prueba es Gratis</strong> (Reapertura Lunes 11 de Ene) &bull; Todos los niveles en Las Clavellinas
               </span>
               <a
                 href="https://wa.me/584149147288?text=Hola%20Energy%20Box!%20Me%20gustar%C3%ADa%20agendar%20mi%201ra%20clase%20de%20prueba%20gratis"
@@ -69,7 +69,7 @@ function App() {
                 rel="noopener noreferrer"
                 onClick={() => trackWhatsAppLead('top_welcome_bar', 'clase_gratis_enero')}
               >
-                Apartar Cupo 5 de Ene &rarr;
+                Apartar Cupo 11 de Ene &rarr;
               </a>
             </>
           ) : (
@@ -299,7 +299,7 @@ function App() {
               <p className="schedule-box-subtitle">Lunes a Viernes &bull; Entrenamientos en Guarenas</p>
               {christmasBreakActive && (
                 <p className="seasonal-holiday-banner">
-                  🎄 <strong>Pausa Navideña hasta el 4 de enero:</strong> Retomamos todos los turnos el <strong>Lunes 5 de enero</strong>. ¡Ya puedes apartar tu cupo de reapertura por WhatsApp!
+                  🎄 <strong>Pausa Navideña hasta el 10 de enero:</strong> Retomamos todos los turnos el <strong>Lunes 11 de enero</strong>. ¡Ya puedes apartar tu cupo de reapertura por WhatsApp!
                 </p>
               )}
               <table className="schedule-table">
